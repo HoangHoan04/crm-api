@@ -17,7 +17,8 @@ export class AdminAuthController {
   async login(@Body() data: AdminLoginDto, @Req() req: any) {
     const userAgent = req.headers['user-agent'];
     const tokenId = req.headers['tokenid'];
-    return await this.service.login(data, { ip: req.ip, userAgent, tokenId });
+    const clientType = req.headers['x-client'] === 'mobile' ? 'MOBILE' : 'WEB_ADMIN';
+    return await this.service.login(data, { ip: req.ip, userAgent, tokenId, clientType });
   }
 
   @DefPost('refresh-token')

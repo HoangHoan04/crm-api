@@ -30,7 +30,10 @@ export class AuthAdminService {
     private readonly roleRepo: RoleRepo,
   ) {}
 
-  async login(data: AdminLoginDto, clientInfo: { userAgent: string; ip: string; tokenId: string }) {
+  async login(
+    data: AdminLoginDto,
+    clientInfo: { userAgent: string; ip: string; tokenId: string; clientType?: string },
+  ) {
     if (!clientInfo.tokenId) {
       throw new BusinessException(this.i18n.authTranslate('not_token_in_header'));
     }
@@ -77,7 +80,7 @@ export class AuthAdminService {
         tokenId: deviceTokenId,
         refreshToken,
         isDeleted: false,
-        clientType: BaseEnum.CLIENT_TYPE.WEB_ADMIN.code,
+        clientType: In([BaseEnum.CLIENT_TYPE.WEB_ADMIN.code, BaseEnum.CLIENT_TYPE.MOBILE.code]),
       },
     });
 
@@ -125,7 +128,7 @@ export class AuthAdminService {
       {
         userId: user.id,
         tokenId: deviceTokenId,
-        clientType: BaseEnum.CLIENT_TYPE.WEB_ADMIN.code,
+        clientType: In([BaseEnum.CLIENT_TYPE.WEB_ADMIN.code, BaseEnum.CLIENT_TYPE.MOBILE.code]),
         updatedDate: Not(IsNull()),
         updatedBy: user.id,
         isDeleted: false,
@@ -212,9 +215,11 @@ export class AuthAdminService {
       id: user.id,
       username: user.username,
       isAdmin: user.isAdmin,
+      employeeId: user.employeeId ?? null,
+      employeeCode: employee?.code ?? null,
       gender: employee?.gender,
       avatar: employee?.avatar?.[0]?.fileUrl || employee?.__avatar__?.[0]?.fileUrl || '',
-      fullName: employee?.name || user.username,
+      fullName: employee?.fullName || user.username,
       roles: permissionProfile.roles,
       permissions: permissionProfile.permissions,
       pathWebs: permissionProfile.pathWebs,
@@ -223,13 +228,14 @@ export class AuthAdminService {
 
   private async loginInfo(
     user: UserEntity,
-    clientInfo: { userAgent: string; ip: string; tokenId: string },
+    clientInfo: { userAgent: string; ip: string; tokenId: string; clientType?: string },
   ) {
+    const clientType = clientInfo.clientType || BaseEnum.CLIENT_TYPE.WEB_ADMIN.code;
     let checkToken = await this.userTokenRepo.findOne({
       where: {
         userId: user.id,
         tokenId: clientInfo.tokenId,
-        clientType: BaseEnum.CLIENT_TYPE.WEB_ADMIN.code,
+        clientType,
       },
     });
     if (!checkToken) {
@@ -239,7 +245,7 @@ export class AuthAdminService {
       checkToken.ipAddress = clientInfo.ip;
       checkToken.userAgent = clientInfo.userAgent;
       checkToken.tokenId = clientInfo.tokenId;
-      checkToken.clientType = BaseEnum.CLIENT_TYPE.WEB_ADMIN.code;
+      checkToken.clientType = clientType;
     }
 
     const payload = { userId: user.id, tokenId: checkToken.id };
