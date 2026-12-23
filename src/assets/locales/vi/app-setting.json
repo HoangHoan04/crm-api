@@ -1,0 +1,15 @@
+{
+  "key_exists": "Cấu hình với mã {{key}} đã tồn tại",
+  "not_found": "Không tìm thấy cấu hình",
+  "find_success": "Lấy thông tin cấu hình thành công",
+  "key_required": "Mã cài đặt không được để trống",
+  "tab_required": "Tab cài đặt không được để trống",
+  "invalid_tab": "Tab cài đặt không hợp lệ",
+  "invalid_field_type": "Kiểu dữ liệu cấu hình không hợp lệ",
+  "invalid_value": "Giá trị cấu hình không hợp lệ",
+  "setting_exists": "Cấu hình này đã tồn tại",
+  "create_success": "Tạo cấu hình thành công",
+  "update_success": "Cập nhật cấu hình thành công",
+  "deactivate_success": "Ngừng hoạt động cấu hình thành công",
+  "active_success": "Kích hoạt cấu hình thành công"
+}

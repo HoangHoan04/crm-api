@@ -1,0 +1,174 @@
+{
+  "gender": {
+    "male": "Male",
+    "female": "Female",
+    "other": "Other"
+  },
+  "day_of_week": {
+    "monday": "Monday",
+    "tuesday": "Tuesday",
+    "wednesday": "Wednesday",
+    "thursday": "Thursday",
+    "friday": "Friday",
+    "saturday": "Saturday",
+    "sunday": "Sunday"
+  },
+  "action_log": {
+    "create": "Create",
+    "update": "Update",
+    "delete": "Delete",
+    "view": "View",
+    "deactivate": "Deactivate",
+    "activate": "Activate",
+    "approve": "Approve",
+    "import": "Import",
+    "export": "Export",
+    "reject": "Reject",
+    "hide": "Hide",
+    "show": "Show",
+    "refresh_token": "Refresh Token"
+  },
+  "site": {
+    "customer": "Customer",
+    "admin": "Admin",
+    "academy": "Academy"
+  },
+  "client_type": {
+    "web_admin": "Web Admin",
+    "web_customer": "Web Customer",
+    "mobile": "Mobile App"
+  },
+  "record_status": {
+    "freshly_created": "Freshly Created",
+    "active": "Active",
+    "inactive": "Inactive",
+    "expired": "Expired",
+    "draft": "Draft"
+  },
+  "court_type": {
+    "outdoor": "Outdoor",
+    "covered": "Covered",
+    "central_courtyard": "Central Courtyard"
+  },
+  "banner_type": {
+    "home": "Home",
+    "promo": "Promotion",
+    "popup": "Pop-up"
+  },
+  "news_type": {
+    "news": "News",
+    "event": "Event",
+    "promotion": "Promotion"
+  },
+  "booking_type": {
+    "walk_in": "Walk-in",
+    "fixed": "Fixed"
+  },
+  "slot_type": {
+    "available": "Available",
+    "walk_in": "Walk-in",
+    "fixed": "Fixed",
+    "event": "Event",
+    "social": "Social play",
+    "locked": "Locked / Maintenance",
+    "hold": "Hold (15m)",
+    "no_price": "No Price",
+    "over_time": "Over Time"
+  },
+  "payment_method": {
+    "vietqr": "VietQR",
+    "payoo": "Payoo",
+    "cash": "Cash",
+    "bank_transfer": "Bank Transfer"
+  },
+  "sale_channel": {
+    "online": "Online",
+    "receptionist": "Receptionist",
+    "sale": "Direct Sale",
+    "event_partner_internal": "Event / Internal Partner"
+  },
+  "voucher_type": {
+    "booking": "Court Booking",
+    "tournament": "Tournament"
+  },
+  "discount_type": {
+    "percent": "Percentage (%)",
+    "fixed": "Fixed Amount"
+  },
+  "applicable_type": {
+    "fixed": "Fixed Booking",
+    "walkin": "Walk-in Booking"
+  },
+  "tournament_status": {
+    "draft": "Draft",
+    "open": "Open for Registration",
+    "ongoing": "Ongoing",
+    "finished": "Finished",
+    "canceled": "Canceled"
+  },
+  "setting_tab": {
+    "general": "General",
+    "payment": "Payment",
+    "booking": "Booking",
+    "notification": "Notification"
+  },
+  "field_type": {
+    "text": "Text",
+    "number": "Number",
+    "boolean": "Boolean",
+    "json": "JSON"
+  },
+  "file_entity_type": {
+    "cluster": "Cluster",
+    "zone": "Zone",
+    "court": "Court",
+    "news": "News",
+    "banner": "Banner",
+    "testimonial": "Testimonial"
+  },
+  "file_type": {
+    "gallery": "Gallery",
+    "diagram": "Diagram",
+    "layout": "Layout Plan",
+    "content_image": "Content Image",
+    "sponsor_logo": "Sponsor Logo",
+    "poster": "Poster",
+    "other": "Other"
+  },
+  "customer_origin": {
+    "register": "Registration",
+    "google": "Google Account",
+    "apple": "Apple Account",
+    "normal": "Created by Staff"
+  },
+  "payment_status": {
+    "waiting_for_payment": "Waiting for payment",
+    "success": "Success",
+    "failed": "Failed",
+    "expired": "Expired",
+    "partial_paid": "Partially paid",
+    "refund": "Refunded"
+  },
+  "booking_status": {
+    "processing": "Processing",
+    "approved": "Approved",
+    "success": "Success",
+    "cancelled": "Cancelled",
+    "reject": "Rejected",
+    "expired": "Expired",
+    "refund": "Refunded"
+  },
+  "walkin_booking_status": {
+    "processing": "Processing",
+    "approved": "Approved",
+    "success": "Success",
+    "cancelled": "Cancelled",
+    "reject": "Rejected",
+    "checked_in": "Checked In",
+    "shared": "Shared"
+  },
+  "voucher_status": {
+    "active": "Active",
+    "inactive": "Inactive"
+  }
+}

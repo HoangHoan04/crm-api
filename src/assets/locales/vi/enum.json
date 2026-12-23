@@ -1,0 +1,174 @@
+{
+  "gender": {
+    "male": "Nam",
+    "female": "Nữ",
+    "other": "Khác"
+  },
+  "day_of_week": {
+    "monday": "Thứ hai",
+    "tuesday": "Thứ ba",
+    "wednesday": "Thứ tư",
+    "thursday": "Thứ năm",
+    "friday": "Thứ sáu",
+    "saturday": "Thứ bảy",
+    "sunday": "Chủ nhật"
+  },
+  "action_log": {
+    "create": "Tạo mới",
+    "update": "Cập nhật",
+    "delete": "Xóa",
+    "view": "Xem",
+    "deactivate": "Ngừng hoạt động",
+    "activate": "Kích hoạt",
+    "approve": "Phê duyệt",
+    "import": "Nhập dữ liệu",
+    "export": "Xuất dữ liệu",
+    "reject": "Từ chối",
+    "hide": "Ẩn",
+    "show": "Hiện",
+    "refresh_token": "Làm mới mã truy cập"
+  },
+  "site": {
+    "customer": "Khách hàng",
+    "admin": "Quản trị viên",
+    "academy": "Học viện"
+  },
+  "client_type": {
+    "web_admin": "Web Quản trị",
+    "web_customer": "Web Khách hàng",
+    "mobile": "Ứng dụng di động"
+  },
+  "record_status": {
+    "freshly_created": "Mới tạo",
+    "active": "Đang hoạt động",
+    "inactive": "Ngưng hoạt động",
+    "expired": "Hết hạn",
+    "draft": "Bản nháp"
+  },
+  "court_type": {
+    "outdoor": "Ngoài trời",
+    "covered": "Có mái che",
+    "central_courtyard": "Sân trung tâm"
+  },
+  "banner_type": {
+    "home": "Trang chủ",
+    "promo": "Khuyến mãi",
+    "popup": "Cửa sổ bật lên"
+  },
+  "news_type": {
+    "news": "Tin tức",
+    "event": "Sự kiện",
+    "promotion": "Khuyến mãi"
+  },
+  "booking_type": {
+    "walk_in": "Vãng lai",
+    "fixed": "Cố định"
+  },
+  "slot_type": {
+    "available": "Trống",
+    "walk_in": "Vãng lai",
+    "fixed": "Cố định",
+    "event": "Sự kiện",
+    "social": "Social play",
+    "locked": "Khóa / bảo trì",
+    "hold": "Giữ chỗ (15p)",
+    "no_price": "Chưa có giá",
+    "over_time": "Đã qua"
+  },
+  "payment_method": {
+    "vietqr": "VietQR",
+    "payoo": "Payoo",
+    "cash": "Tiền mặt",
+    "bank_transfer": "Chuyển khoản"
+  },
+  "sale_channel": {
+    "online": "Trực tuyến",
+    "receptionist": "Lễ tân",
+    "sale": "Kinh doanh",
+    "event_partner_internal": "Đối tác sự kiện / nội bộ"
+  },
+  "voucher_type": {
+    "booking": "Đặt sân",
+    "tournament": "Giải đấu"
+  },
+  "discount_type": {
+    "percent": "Phần trăm (%)",
+    "fixed": "Số tiền cố định"
+  },
+  "applicable_type": {
+    "fixed": "Lịch cố định",
+    "walkin": "Khách vãng lai"
+  },
+  "tournament_status": {
+    "draft": "Bản nháp",
+    "open": "Mở đăng ký",
+    "ongoing": "Đang diễn ra",
+    "finished": "Đã kết thúc",
+    "canceled": "Đã hủy"
+  },
+  "setting_tab": {
+    "general": "Cài đặt chung",
+    "payment": "Thanh toán",
+    "booking": "Đặt sân",
+    "notification": "Thông báo"
+  },
+  "field_type": {
+    "text": "Văn bản",
+    "number": "Số",
+    "boolean": "Đúng/Sai",
+    "json": "JSON"
+  },
+  "file_entity_type": {
+    "cluster": "Cụm sân",
+    "zone": "Khu sân",
+    "court": "Sân",
+    "news": "Bài viết",
+    "banner": "Banner",
+    "testimonial": "Đánh giá"
+  },
+  "file_type": {
+    "gallery": "Bộ sưu tập",
+    "diagram": "Sơ đồ",
+    "layout": "Bản vẽ mặt bằng",
+    "content_image": "Hình ảnh nội dung",
+    "sponsor_logo": "Logo nhà tài trợ",
+    "poster": "Poster",
+    "other": "Khác"
+  },
+  "customer_origin": {
+    "register": "Đăng ký",
+    "google": "Tài khoản Google",
+    "apple": "Tài khoản Apple",
+    "normal": "Tạo bởi nhân viên"
+  },
+  "payment_status": {
+    "waiting_for_payment": "Chờ thanh toán",
+    "success": "Thành công",
+    "failed": "Thất bại",
+    "expired": "Hết hạn",
+    "partial_paid": "Thanh toán một phần",
+    "refund": "Đã hoàn tiền"
+  },
+  "booking_status": {
+    "processing": "Đang xử lý",
+    "approved": "Đã duyệt",
+    "success": "Thành công",
+    "cancelled": "Đã hủy",
+    "reject": "Từ chối",
+    "expired": "Hết hạn",
+    "refund": "Đã hoàn tiền"
+  },
+  "walkin_booking_status": {
+    "processing": "Đang xử lý",
+    "approved": "Đã duyệt",
+    "success": "Thành công",
+    "cancelled": "Đã hủy",
+    "reject": "Từ chối",
+    "checked_in": "Đã check-in",
+    "shared": "Đã chia sẻ"
+  },
+  "voucher_status": {
+    "active": "Đang hoạt động",
+    "inactive": "Ngưng hoạt động"
+  }
+}

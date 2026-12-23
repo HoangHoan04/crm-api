@@ -1,0 +1,7 @@
+{
+  "full_name_required": "Customer full name cannot be empty",
+  "phone_required": "Phone number cannot be empty",
+  "not_found": "Customer not found",
+  "phone_exists": "Customer phone number already exists",
+  "email_exists": "Customer email already exists"
+}

@@ -1,0 +1,8 @@
+{
+  "full_name_required": "Employee full name cannot be empty",
+  "username_required": "Username cannot be empty",
+  "password_required": "Password cannot be empty",
+  "not_found": "Employee not found",
+  "username_exists": "Employee username already exists",
+  "phone_exists": "Employee phone number already exists"
+}

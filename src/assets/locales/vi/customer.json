@@ -1,0 +1,7 @@
+{
+  "full_name_required": "Họ và tên khách hàng không được để trống",
+  "phone_required": "Số điện thoại không được để trống",
+  "not_found": "Không tìm thấy khách hàng",
+  "phone_exists": "Số điện thoại khách hàng đã tồn tại",
+  "email_exists": "Email khách hàng đã tồn tại"
+}

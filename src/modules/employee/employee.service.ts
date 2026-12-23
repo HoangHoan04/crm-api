@@ -1,0 +1,492 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { FindOptionsWhere, ILike, In } from 'typeorm';
+import { v4 as uuidv4 } from 'uuid';
+import { DefTransaction } from '~/common/core/decorator';
+import { BaseEnum } from '~/common/enums';
+import { SuccessResponse, transformKeys } from '~/common/helpers';
+import { BusinessException } from '~/common/systems/exceptions';
+import { PaginationDto, UserDto } from '~/dto';
+import { EmployeeEntity, UserEntity } from '~/entities/auth';
+import { UserRoleEntity } from '~/entities/auth/user-roles.entity';
+import { EmployeeRepo } from '~/repositories';
+import { UnaccentILike } from '~/typeorm/custom-operator';
+import { RoleRepo, UserRepo, UserRoleRepo } from '../../repositories/auth.repo';
+import { ActionLogService } from '../action-log/action-log.service';
+import { I18nCustomService } from '../i18n-custom-module/i18n.service';
+import {
+  ChangePasswordEmployeeDto,
+  CreateEmployeeDto,
+  FilterEmployeeDto,
+  UpdateEmployeeDto,
+} from './dto';
+
+@Injectable()
+export class EmployeeService {
+  constructor(
+    private readonly repo: EmployeeRepo,
+    private readonly i18n: I18nCustomService,
+    private readonly actionLogService: ActionLogService,
+    private readonly userRepo: UserRepo,
+    private readonly roleRepo: RoleRepo,
+    private readonly userRoleRepo: UserRoleRepo,
+  ) {}
+
+  private async getEmployeeIdsByRole(roleId: string) {
+    if (!roleId) return [];
+
+    const userRoles = await this.userRoleRepo.find({
+      where: { roleId, isActive: true },
+    });
+
+    if (userRoles.length === 0) return [];
+
+    const userIds = [...new Set(userRoles.map(ur => ur.userId))];
+    const users = await this.userRepo.find({ where: { id: In(userIds) } });
+    return users.map(u => u.employeeId);
+  }
+
+  async findOne(id: string): Promise<{ message: string; data: any }> {
+    const employee = await this.repo.findOne({
+      where: { id },
+      relations: {},
+    });
+    if (!employee) {
+      throw new NotFoundException(this.i18n.commonTranslate('entity_not_found'));
+    }
+
+    const employeeUser = await this.userRepo.findOne({
+      where: { employeeId: id },
+    });
+
+    let userRoles = [];
+    let roles = [];
+
+    if (employeeUser) {
+      userRoles = await this.userRoleRepo.find({
+        where: {
+          userId: employeeUser.id,
+          isActive: true,
+        },
+      });
+      if (userRoles.length > 0) {
+        const roleIds = userRoles.map(ur => ur.roleId);
+        roles = await this.roleRepo.findBy({
+          id: In(roleIds),
+        });
+        roles = roles.map(role => {
+          const userRole = userRoles.find(ur => ur.roleId === role.id);
+          return {
+            ...role,
+            assignedDate: userRole?.assignedDate,
+            note: userRole?.note,
+            isActive: userRole?.isActive,
+          };
+        });
+      }
+    }
+
+    const result = {
+      ...transformKeys(employee),
+      user: employeeUser
+        ? {
+            id: employeeUser.id,
+            username: employeeUser.username,
+            isActive: employeeUser.isActive,
+            isAdmin: employeeUser.isAdmin,
+            isDeleted: employeeUser.isDeleted,
+          }
+        : null,
+      roles: roles,
+    };
+
+    return {
+      message: this.i18n.commonTranslate('find_success'),
+      data: result,
+    };
+  }
+
+  async selectBox() {
+    const res: any[] = await this.repo.find({
+      where: { isDeleted: false },
+      select: { id: true, code: true, fullName: true },
+    });
+    for (let item of res) {
+      item.label = item.fullName;
+      item.value = item.id;
+    }
+    return res;
+  }
+
+  async pagination(body: PaginationDto<FilterEmployeeDto>) {
+    const { skip = 0, take = 0, where } = body;
+
+    const whereCon: FindOptionsWhere<EmployeeEntity> = {};
+    if (where.code) whereCon.code = where.code;
+    if (where.name) whereCon.fullName = UnaccentILike(`%${where.name}%`);
+    if (where.gender) whereCon.gender = ILike(`%${where.gender}%`);
+    if ([true, false].includes(where.isDeleted)) whereCon.isDeleted = where.isDeleted;
+
+    let employeeIdsFilterByRole: string[] = [];
+    if (where.roleId) {
+      employeeIdsFilterByRole = await this.getEmployeeIdsByRole(where.roleId);
+
+      if (employeeIdsFilterByRole.length === 0) return { data: [], total: 0 };
+      whereCon.id = In(employeeIdsFilterByRole);
+    }
+
+    const [employees, total] = await this.repo.findAndCount({
+      where: whereCon,
+      skip,
+      take,
+      order: { createdDate: 'DESC' },
+    });
+
+    const employeeIds = employees.map(emp => emp.id);
+    const users = await this.userRepo.find({ where: { employeeId: In(employeeIds) } });
+    const userRoles = await this.userRoleRepo.find({
+      where: { userId: In(users.map(u => u.id)), isActive: true },
+    });
+    const roleIds = [...new Set(userRoles.map(ur => ur.roleId))];
+    const rolesData = await this.roleRepo.findBy({ id: In(roleIds) });
+    const userMap = new Map(users.map(u => [u.employeeId, u]));
+    const roleMap = new Map(rolesData.map(r => [r.id, r]));
+    const userRoleMap = new Map<string, any[]>();
+    userRoles.forEach(ur => {
+      if (!userRoleMap.has(ur.userId)) userRoleMap.set(ur.userId, []);
+      userRoleMap.get(ur.userId).push(ur);
+    });
+
+    const result = employees.map(emp => {
+      const user = userMap.get(emp.id);
+      const roles =
+        user && userRoleMap.has(user.id)
+          ? userRoleMap.get(user.id).map(ur => ({
+              ...roleMap.get(ur.roleId),
+              assignedDate: ur.assignedDate,
+              note: ur.note,
+              isActive: ur.isActive,
+            }))
+          : [];
+
+      return {
+        ...emp,
+        user:
+          user && user.id
+            ? {
+                id: user.id,
+                username: user.username,
+                isActive: user.isActive,
+                isDeleted: user.isDeleted,
+                isAdmin: user.isAdmin,
+              }
+            : null,
+        roles,
+      };
+    });
+
+    return { data: result, total };
+  }
+
+  @DefTransaction()
+  async create(createDto: CreateEmployeeDto, user: UserDto): Promise<SuccessResponse> {
+    const existingEmployee = await this.repo.findOne({
+      where: { code: createDto.code },
+    });
+    if (existingEmployee) {
+      throw new NotFoundException(this.i18n.commonTranslate('employee_existing'));
+    }
+
+    const existingUser = await this.userRepo.findOne({
+      where: { username: createDto.code },
+    });
+    if (existingUser) {
+      throw new NotFoundException(this.i18n.commonTranslate('username_existing'));
+    }
+
+    const roles = await this.roleRepo.findBy({
+      id: In(createDto.roleIds),
+    });
+    if (roles.length !== createDto.roleIds.length) {
+      throw new NotFoundException(this.i18n.commonTranslate('role_existing'));
+    }
+
+    const employee = new EmployeeEntity();
+    employee.id = uuidv4();
+    employee.code = createDto.code;
+    employee.fullName = createDto.fullName;
+    employee.phone = createDto.phone;
+    employee.email = createDto.email;
+    employee.gender = createDto.gender;
+    employee.birthday = createDto.birthday;
+    employee.description = createDto.description;
+    employee.createdBy = user.id;
+    employee.createdDate = new Date();
+
+    await this.repo.insert(employee);
+
+    const newUser = new UserEntity();
+    newUser.id = uuidv4();
+    newUser.username = createDto.code;
+    newUser.password = '123456';
+    newUser.isActive = true;
+    newUser.isAdmin = false;
+    newUser.employeeId = employee.id;
+    newUser.createdBy = user.id;
+    newUser.createdDate = new Date();
+
+    await this.userRepo.insert(newUser);
+
+    const userRoles: UserRoleEntity[] = [];
+    for (const roleId of createDto.roleIds) {
+      const userRole = new UserRoleEntity();
+      userRole.id = uuidv4();
+      userRole.userId = newUser.id;
+      userRole.roleId = roleId;
+      userRole.isActive = true;
+      userRole.assignedDate = new Date();
+      userRole.description = `Gán vai trò cho nhân viên: ${createDto.code} thành công`;
+      userRole.createdDate = new Date();
+
+      userRoles.push(userRole);
+    }
+
+    await this.userRoleRepo.insert(userRoles);
+
+    await this.actionLogService.create({
+      entityId: employee.id,
+      entityType: 'Employee',
+      actionType: BaseEnum.ACTION_LOG.CREATE.code,
+      createdBy: user.id,
+      actorCode: user.id,
+      actorName: user.username,
+      description: `Tạo mới nhân viên: ${employee.code} với ${createDto.roleIds.length} vai trò`,
+      dataBefore: '{}',
+      dataAfter: JSON.stringify({
+        employee,
+        user: { ...newUser, password: '***' },
+        roleIds: createDto.roleIds,
+      }),
+    });
+
+    return {
+      message: this.i18n.commonTranslate('create_success'),
+    };
+  }
+
+  @DefTransaction()
+  async update(user: UserDto, id: string, updateDto: UpdateEmployeeDto): Promise<SuccessResponse> {
+    const employee = await this.repo.findOne({ where: { id } });
+    if (!employee) {
+      throw new NotFoundException(this.i18n.commonTranslate('employee_not_found'));
+    }
+
+    const employeeUser = await this.userRepo.findOne({
+      where: { employeeId: id },
+    });
+    if (!employeeUser) {
+      throw new NotFoundException(this.i18n.commonTranslate('user_not_found'));
+    }
+
+    const codeExist = await this.repo.findOne({
+      where: { code: updateDto.code },
+    });
+    if (codeExist && codeExist.id !== id) {
+      throw new BusinessException('Mã nhân viên đã tồn tại');
+    }
+
+    const oldEmployeeData = JSON.stringify(employee);
+    const oldUserData = JSON.stringify({ ...employeeUser, password: '***' });
+
+    const employeeUpdateData: any = {
+      updatedBy: user.id,
+      updatedDate: new Date(),
+    };
+    if (updateDto.code) employeeUpdateData.code = updateDto.code;
+    if (updateDto.fullName) employeeUpdateData.fullName = updateDto.fullName;
+    if (updateDto.phone) employeeUpdateData.phone = updateDto.phone;
+    if (updateDto.email !== undefined) employeeUpdateData.email = updateDto.email;
+    if (updateDto.gender) employeeUpdateData.gender = updateDto.gender;
+    if (updateDto.birthday !== undefined) employeeUpdateData.birthday = updateDto.birthday;
+    if (updateDto.description !== undefined) employeeUpdateData.description = updateDto.description;
+
+    await this.repo.update(id, employeeUpdateData);
+
+    if (updateDto.roleIds && updateDto.roleIds.length > 0) {
+      const roles = await this.roleRepo.findBy({
+        id: In(updateDto.roleIds),
+      });
+      if (roles.length !== updateDto.roleIds.length) {
+        throw new NotFoundException(this.i18n.commonTranslate('role_existing'));
+      }
+
+      await this.userRoleRepo.delete({ userId: employeeUser.id });
+
+      const userRoles: UserRoleEntity[] = [];
+      for (const roleId of updateDto.roleIds) {
+        const userRole = new UserRoleEntity();
+        userRole.id = uuidv4();
+        userRole.userId = employeeUser.id;
+        userRole.roleId = roleId;
+        userRole.isActive = true;
+        userRole.assignedDate = new Date();
+        userRole.description = `Cập nhật vai trò cho nhân viên: ${updateDto.code || employee.code} thành công`;
+        userRole.createdDate = new Date();
+
+        userRoles.push(userRole);
+      }
+
+      await this.userRoleRepo.insert(userRoles);
+    }
+
+    const updatedEmployee = await this.repo.findOne({ where: { id } });
+    const updatedUser = await this.userRepo.findOne({ where: { id: employeeUser.id } });
+
+    await this.actionLogService.create({
+      entityId: employee.id,
+      entityType: 'Employee',
+      actionType: BaseEnum.ACTION_LOG.UPDATE.code,
+      createdBy: user.id,
+      actorCode: user.id,
+      actorName: user.username,
+      description: `Cập nhật nhân viên: ${updateDto.code || employee.code}${updateDto.roleIds ? ` với ${updateDto.roleIds.length} vai trò` : ''}`,
+      dataBefore: JSON.stringify({ employee: oldEmployeeData, user: oldUserData }),
+      dataAfter: JSON.stringify({
+        employee: updatedEmployee,
+        user: { ...updatedUser, password: '***' },
+        roleIds: updateDto.roleIds,
+      }),
+    });
+
+    return {
+      message: this.i18n.commonTranslate('update_success'),
+    };
+  }
+
+  @DefTransaction()
+  async deactivate(user: UserDto, id: string): Promise<SuccessResponse> {
+    const employee = await this.repo.findOne({ where: { id } });
+    if (!employee) {
+      throw new NotFoundException(this.i18n.commonTranslate('entity_not_found'));
+    }
+    const employeeUsers = await this.userRepo.find({ where: { employeeId: id } });
+    if (employeeUsers.length) {
+      await this.userRepo.update({ employeeId: id }, { isDeleted: true, isActive: false });
+    }
+    await this.actionLogService.create({
+      entityId: employee.id,
+      entityType: 'EmployeeEntity',
+      actionType: BaseEnum.ACTION_LOG.DEACTIVATE.code,
+      createdBy: user.id,
+      actorCode: user.id,
+      actorName: user.username,
+      description: `Ngừng hoạt động nhân viên với code: ${employee.code}`,
+      dataBefore: JSON.stringify(employee),
+      dataAfter: JSON.stringify({
+        ...employee,
+        isDeleted: true,
+        users: employeeUsers.map(u => ({
+          id: u.id,
+          isDeleted: true,
+          isActive: false,
+        })),
+      }),
+    });
+
+    return {
+      message: this.i18n.commonTranslate('remove_success'),
+    };
+  }
+
+  @DefTransaction()
+  async activate(user: UserDto, id: string): Promise<SuccessResponse> {
+    const employee = await this.repo.findOne({ where: { id } });
+    if (!employee) {
+      throw new NotFoundException(this.i18n.commonTranslate('entity_not_found'));
+    }
+    const employeeUsers = await this.userRepo.find({ where: { employeeId: id } });
+    await this.repo.update(id, { isDeleted: false });
+    if (employeeUsers.length) {
+      await this.userRepo.update({ employeeId: id }, { isDeleted: false, isActive: true });
+    }
+    /** add log history */
+    await this.actionLogService.create({
+      entityId: employee.id,
+      entityType: 'EmployeeEntity',
+      actionType: BaseEnum.ACTION_LOG.ACTIVATE.code,
+      createdBy: user.id,
+      actorCode: user.id,
+      actorName: user.username,
+      description: `Kích hoạt nhân viên với code: ${employee.code}`,
+      dataBefore: JSON.stringify(employee),
+      dataAfter: JSON.stringify({
+        ...employee,
+        isDeleted: false,
+        users: employeeUsers.map(u => ({
+          id: u.id,
+          isDeleted: false,
+          isActive: true,
+        })),
+      }),
+    });
+
+    return {
+      message: this.i18n.commonTranslate('active_success'),
+    };
+  }
+
+  async findByCodes(codes: string[]): Promise<EmployeeEntity[]> {
+    return await this.repo.find({
+      where: {
+        code: In(codes),
+        isDeleted: false,
+      },
+    });
+  }
+
+  @DefTransaction()
+  async changePassword(
+    user: UserDto,
+    id: string,
+    changePasswordDto: ChangePasswordEmployeeDto,
+  ): Promise<SuccessResponse> {
+    if (changePasswordDto.newPassword !== changePasswordDto.confirmPassword) {
+      throw new BusinessException(this.i18n.commonTranslate('password_confirmation_not_match'));
+    }
+    const employee = await this.repo.findOne({ where: { id } });
+    if (!employee) {
+      throw new NotFoundException(this.i18n.commonTranslate('employee_not_found'));
+    }
+    const employeeUser = await this.userRepo.findOne({
+      where: { employeeId: id },
+    });
+    if (!employeeUser) {
+      throw new NotFoundException(this.i18n.commonTranslate('user_not_found'));
+    }
+
+    const oldUserData = JSON.stringify({ ...employeeUser, password: '***' });
+    employeeUser.password = changePasswordDto.newPassword;
+    employeeUser.updatedBy = user.id;
+    employeeUser.updatedDate = new Date();
+    await this.userRepo.save(employeeUser);
+    await this.actionLogService.create({
+      entityId: employee.id,
+      entityType: 'EmployeeEntity',
+      actionType: BaseEnum.ACTION_LOG.UPDATE.code,
+      createdBy: user.id,
+      actorCode: user.id,
+      actorName: user.username,
+      description: `Thay đổi mật khẩu cho nhân viên: ${employee.code} thành công`,
+      dataBefore: JSON.stringify({ employee, user: oldUserData }),
+      dataAfter: JSON.stringify({
+        employee,
+        user: { ...employeeUser, password: '***' },
+      }),
+    });
+
+    return {
+      message: this.i18n.commonTranslate('change_password_success'),
+    };
+  }
+
+  async exportToExcel(filter?: PaginationDto<FilterEmployeeDto>) {}
+}

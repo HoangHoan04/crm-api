@@ -1,0 +1,8 @@
+{
+  "full_name_required": "Họ và tên nhân viên không được để trống",
+  "username_required": "Tên đăng nhập không được để trống",
+  "password_required": "Mật khẩu không được để trống",
+  "not_found": "Không tìm thấy nhân viên",
+  "username_exists": "Tên đăng nhập nhân viên đã tồn tại",
+  "phone_exists": "Số điện thoại nhân viên đã tồn tại"
+}

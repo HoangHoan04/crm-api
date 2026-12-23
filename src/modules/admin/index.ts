@@ -1,0 +1,69 @@
+import { MiddlewareConsumer, NestModule } from '@nestjs/common';
+import { ChildModule } from '~/common/core/decorator';
+import { PermissionModule } from '~/common/guards';
+import { ActionLogModule } from '../action-log';
+import { AdminActionLogController } from '../action-log/action-log.controller';
+import { AppSettingModule } from '../app-setting';
+import { AdminAppSettingController } from '../app-setting/controllers/admin-app-setting.controller';
+import { AuthModule } from '../auth';
+import { AdminAuthController } from '../auth/controllers/admin-auth.controller';
+import { CacheCustomModule } from '../cache';
+import { CacheController } from '../cache/cache.controller';
+import { PREFIX_MODULE } from '../config-module';
+import { EmailModule } from '../email';
+import { EmployeeModule } from '../employee';
+import { AdminEmployeeController } from '../employee/controllers/admin-employee.controller';
+import { CatalogModule } from '../catalog';
+import {
+  AdminCustomerGroupController,
+  AdminLeadSourceController,
+  AdminReasonCodeController,
+  AdminSalesStageController,
+  AdminTerritoryController,
+} from '../catalog/controllers/admin-catalog.controllers';
+import { CustomerModule } from '../customer';
+import { AdminCustomerController } from '../customer/controllers/admin-customer.controller';
+import { LeadModule } from '../lead';
+import { AdminLeadController } from '../lead/controllers/admin-lead.controller';
+import { OpportunityModule } from '../opportunity';
+import { AdminOpportunityController } from '../opportunity/controllers/admin-opportunity.controller';
+import { RoleModule } from '../role';
+import { AdminRoleController } from '../role/controllers/admin-role.controller';
+
+@ChildModule({
+  prefix: PREFIX_MODULE.admin,
+  controllers: [
+    AdminAuthController,
+    AdminEmployeeController,
+    AdminActionLogController,
+    CacheController,
+    AdminRoleController,
+    AdminAppSettingController,
+    AdminLeadSourceController,
+    AdminReasonCodeController,
+    AdminCustomerGroupController,
+    AdminTerritoryController,
+    AdminSalesStageController,
+    AdminCustomerController,
+    AdminLeadController,
+    AdminOpportunityController,
+  ],
+  imports: [
+    PermissionModule,
+    AuthModule,
+    EmployeeModule,
+    ActionLogModule,
+    EmailModule,
+    CacheCustomModule,
+    RoleModule,
+    AppSettingModule,
+    CatalogModule,
+    CustomerModule,
+    LeadModule,
+    OpportunityModule,
+  ],
+  exports: [],
+})
+export class AdminModule implements NestModule {
+  configure(_consumer: MiddlewareConsumer) {}
+}

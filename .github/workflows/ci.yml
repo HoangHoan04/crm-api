@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: crm-ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_PRIMARY_HOST: localhost
+      DB_PRIMARY_PORT: 5432
+      DB_PRIMARY_USERNAME: postgres
+      DB_PRIMARY_PASSWORD: postgres
+      DB_PRIMARY_DATABASE: crm-ci
+      DB_PRIMARY_SSL: 'false'
+      DB_PRIMARY_SSL_REJECT_UNAUTHORIZED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - name: Type check
+        run: yarn typecheck
+      - name: Unit test
+        run: yarn test --ci
+      - name: Build
+        run: yarn build
+      - name: Migration chạy được trên CSDL trống
+        run: yarn migration:run
+      - name: Không còn thay đổi entity chưa có migration
+        run: yarn typeorm migration:generate ./src/migrations/Drift --check

@@ -1,0 +1,15 @@
+{
+  "key_exists": "Setting with key {{key}} already exists",
+  "not_found": "Setting not found",
+  "find_success": "Setting fetched successfully",
+  "key_required": "Setting key cannot be empty",
+  "tab_required": "Setting tab cannot be empty",
+  "invalid_tab": "Invalid setting tab",
+  "invalid_field_type": "Invalid field type",
+  "invalid_value": "Invalid setting value",
+  "setting_exists": "Setting already exists",
+  "create_success": "Setting created successfully",
+  "update_success": "Setting updated successfully",
+  "deactivate_success": "Setting deactivated successfully",
+  "active_success": "Setting activated successfully"
+}
