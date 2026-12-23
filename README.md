@@ -14,7 +14,7 @@ Mã trong code (NV-xx, QT-xx) trỏ về đúng mục trong tài liệu phân t�
 | CRM-03 | Setup: repo, CI, migration đầu | **Xong** |
 | CRM-04 | Tiềm năng & cơ hội | **Xong phần API lõi** |
 | CRM-05 | Báo giá & đơn hàng | **Xong** |
-| CRM-06 | Chăm sóc khách hàng (ticket, SLA) | Chưa làm |
+| CRM-06 | Chăm sóc khách hàng (ticket, SLA) | **Xong** |
 | CRM-07 | Dữ liệu cá nhân (đồng ý, yêu cầu của chủ thể dữ liệu) | Chưa làm |
 | CRM-08 | Kênh bán (sàn, POS, nhà phân phối) | Chưa làm |
 
@@ -88,6 +88,21 @@ src/
 
 Vai trò tạo sẵn: `NHAN_VIEN_KD`, `TRUONG_NHOM`, `GD_KINH_DOANH`, `GIAM_DOC`, `KE_TOAN_CONG_NO`.
 Gán vai trò cho nhân viên ở màn Nhân sự của crm-admin. Tài khoản quản trị (`isAdmin`) làm được mọi bước.
+
+## API CRM-06
+
+| Nhóm | Đường dẫn | Ghi chú |
+|---|---|---|
+| Lịch làm việc | `/business-calendars`, `PUT /business-calendars/:id/holidays` | Khung giờ theo thứ, múi giờ, ngày nghỉ |
+| Cam kết SLA | `/sla-policies` | Một cam kết đang dùng cho mỗi mức ưu tiên; phút tính theo giờ làm việc |
+| Phiếu yêu cầu | `/tickets` | `comments` (reply/internal/auto/customer), `assign`, `priority`, `wait`, `resume`, `resolve`, `close`, `reopen`, `csat`, `summary`, `open-complaint/:customerId` |
+
+- Hạn phản hồi và giải quyết = thời điểm nhận + số phút làm việc của cam kết, bỏ qua ngoài giờ, nghỉ trưa, ngày lễ.
+- Chờ khách (bắt buộc ghi chờ gì) thì dừng đồng hồ giải quyết; phút dừng được cộng vào hạn (QT-45).
+- Thư tự động không tính là phản hồi đầu tiên (QT-46).
+- Mỗi 5 phút quét SLA: dùng ≥ 80% thì cảnh báo người xử lý, quá hạn thì báo quản lý qua `SUPPORT_MANAGER_EMAIL` (QT-47). Tắt bằng `SLA_MONITOR_DISABLED=true`.
+- Mở lại trong `TICKET_REOPEN_DAYS` ngày (mặc định 7), quá hạn thì tạo phiếu mới có `parentTicketId` (QT-48).
+- Seed sẵn lịch "Giờ hành chính" và ngày lễ dương lịch 2027; **Tết Nguyên đán, Giỗ Tổ và ngày nghỉ bù phải tự thêm** theo thông báo hằng năm.
 
 Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng tiềm năng, nên bấm hai lần không tạo hai khách.
 

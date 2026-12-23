@@ -10,3 +10,4 @@ export * from './product.entity';
 export * from './quotation.entity';
 export * from './sales-catalog.entity';
 export * from './sales-order.entity';
+export * from './support.entity';

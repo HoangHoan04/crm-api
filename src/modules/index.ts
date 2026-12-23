@@ -10,3 +10,4 @@ export * from './lead';
 export * from './number-series';
 export * from './opportunity';
 export * from './sales';
+export * from './support';

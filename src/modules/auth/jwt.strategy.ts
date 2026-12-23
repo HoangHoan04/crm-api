@@ -54,7 +54,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     await this.userTokenRepo.update(checkToken.id, { updatedDate: new Date() });
 
-    const employee = (user.employee ?? user.__employee__) as { code: string; fullName: string } | undefined;
+    const employee = (user.employee ?? user.__employee__) as
+      { code: string; fullName: string } | undefined;
     return {
       id: user.id,
       isAdmin: user.isAdmin,

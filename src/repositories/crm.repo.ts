@@ -19,6 +19,12 @@ import {
   QuotationLineEntity,
   SalesOrderEntity,
   SalesOrderLineEntity,
+  BusinessCalendarEntity,
+  BusinessHolidayEntity,
+  SlaPolicyEntity,
+  TicketEntity,
+  TicketPauseEntity,
+  TicketCommentEntity,
 } from '~/entities';
 import { CustomRepository } from '~/typeorm';
 import { PrimaryRepo } from './primary.repo';
@@ -82,3 +88,21 @@ export class SalesOrderRepo extends PrimaryRepo<SalesOrderEntity> {}
 
 @CustomRepository(SalesOrderLineEntity)
 export class SalesOrderLineRepo extends PrimaryRepo<SalesOrderLineEntity> {}
+
+@CustomRepository(BusinessCalendarEntity)
+export class BusinessCalendarRepo extends PrimaryRepo<BusinessCalendarEntity> {}
+
+@CustomRepository(BusinessHolidayEntity)
+export class BusinessHolidayRepo extends PrimaryRepo<BusinessHolidayEntity> {}
+
+@CustomRepository(SlaPolicyEntity)
+export class SlaPolicyRepo extends PrimaryRepo<SlaPolicyEntity> {}
+
+@CustomRepository(TicketEntity)
+export class TicketRepo extends PrimaryRepo<TicketEntity> {}
+
+@CustomRepository(TicketPauseEntity)
+export class TicketPauseRepo extends PrimaryRepo<TicketPauseEntity> {}
+
+@CustomRepository(TicketCommentEntity)
+export class TicketCommentRepo extends PrimaryRepo<TicketCommentEntity> {}
