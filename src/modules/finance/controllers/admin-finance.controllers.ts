@@ -98,7 +98,8 @@ export class AdminInvoiceController {
     return this.service.statement(id, from || '2000-01-01', to || '2999-12-31');
   }
   @DefPost('collection-run', { summary: 'Chạy nhắc nợ ngay (bình thường tự chạy 8:05 hằng ngày)' })
-  collectionRun() {
+  async collectionRun(@CurrentUser() user: UserDto) {
+    await this.service.assertAccountantPublic(user);
     return this.service.collectionRun();
   }
   @DefPost('notes') addNote(@Body() dto: CollectionNoteDto, @CurrentUser() user: UserDto) {

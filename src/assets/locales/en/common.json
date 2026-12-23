@@ -298,5 +298,6 @@
   "campaign_already_approved": "Chiến dịch đã duyệt",
   "campaign_approver_only": "Cần giám đốc hoặc giám đốc kinh doanh duyệt",
   "campaign_not_approved": "Campaign with a budget must be approved first",
-  "payment_commission_locked": "This receipt is already in a locked commission period and cannot be cancelled."
+  "payment_commission_locked": "This receipt is already in a locked commission period and cannot be cancelled.",
+  "invoice_accountant_only": "Only receivable accountants or directors can do this"
 }

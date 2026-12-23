@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { v4 as uuidv4 } from 'uuid';
 import { DefTransaction } from '~/common/core/decorator';
+import { getRoleCodes } from '~/common/helpers/role.helper';
 import { applyScope } from '~/common/helpers/scope.helper';
 import { PaginationDto, UserDto } from '~/dto';
 import { PaymentTermEntity } from '~/entities';
@@ -117,7 +118,19 @@ export class InvoiceService extends FinanceBase {
 
   /** Kế toán ghi số hóa đơn điện tử; tính hạn thanh toán; gắn tiền cọc của đơn. */
   @DefTransaction()
+  /** Ghi số, hủy đề nghị, chạy nhắc nợ: chỉ kế toán công nợ, giám đốc hoặc quản trị. */
+  private async assertAccountant(user: UserDto) {
+    if (user.isAdmin) return;
+    const roles = await getRoleCodes(this.repo.manager, user.id);
+    if (!['KE_TOAN_CONG_NO', 'GIAM_DOC'].some(r => roles.has(r))) this.err('invoice_accountant_only');
+  }
+
+  assertAccountantPublic(user: UserDto) {
+    return this.assertAccountant(user);
+  }
+
   async issue(user: UserDto, id: string, dto: IssueInvoiceDto) {
+    await this.assertAccountant(user);
     const i = await this.getOrFail(id);
     if (i.status !== 'requested') this.err('invoice_bad_status');
     const dup = await this.repo
@@ -171,6 +184,7 @@ export class InvoiceService extends FinanceBase {
   /** Hủy đề nghị chưa lập hóa đơn: trả lại số chưa lập cho dòng đơn. */
   @DefTransaction()
   async cancelRequest(user: UserDto, id: string, reason: string) {
+    await this.assertAccountant(user);
     const i = await this.getOrFail(id);
     if (i.status !== 'requested' || i.kind !== 'invoice') this.err('invoice_bad_status');
     for (const l of i.lines ?? [])
