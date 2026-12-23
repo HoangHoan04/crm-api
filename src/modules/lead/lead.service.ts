@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { LessThan } from 'typeorm';
+import { IsNull, LessThan } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { DefTransaction } from '~/common/core/decorator';
 import { BaseEnum } from '~/common/enums';
@@ -362,7 +362,7 @@ export class LeadService {
     for (const f of ['status', 'leadSourceId', 'ownerEmployeeId', 'rating'])
       if (where[f]) base[f] = where[f];
     if (where.overdueFirstContact) {
-      base.firstContactedAt = null;
+      base.firstContactedAt = IsNull();
       base.firstContactDueAt = LessThan(new Date());
     }
     let w: any = base;

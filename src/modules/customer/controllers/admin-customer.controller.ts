@@ -10,7 +10,6 @@ import {
 } from '~/common/core/decorator';
 import { JwtAuthGuard, PermissionGuard } from '~/common/guards';
 import { PaginationDto, UserDto } from '~/dto';
-import { SetActiveDto } from '../../catalog/dto';
 import { CustomerService } from '../customer.service';
 import {
   ChangeOwnerDto,
@@ -59,9 +58,11 @@ export class AdminCustomerController {
     return this.service.changeOwner(user, id, dto);
   }
 
-  @DefPut(':id/active')
-  setActive(@Param('id') id: string, @Body() dto: SetActiveDto, @CurrentUser() user: UserDto) {
-    return this.service.setActive(user, id, dto.isActive);
+  @DefPut('activate/:id') activate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, true);
+  }
+  @DefPut('deactivate/:id') deactivate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, false);
   }
 
   @DefDelete(':id') remove(@Param('id') id: string, @CurrentUser() user: UserDto) {

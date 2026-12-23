@@ -24,7 +24,6 @@ import {
   CreateReasonCodeDto,
   CreateSalesStageDto,
   CreateTerritoryDto,
-  SetActiveDto,
   UpdateCatalogDto,
   UpdateLeadSourceDto,
   UpdateReasonCodeDto,
@@ -58,9 +57,11 @@ export class AdminLeadSourceController {
   update(@Param('id') id: string, @Body() dto: UpdateLeadSourceDto, @CurrentUser() user: UserDto) {
     return this.service.update(user, id, dto);
   }
-  @DefPut(':id/active')
-  setActive(@Param('id') id: string, @Body() dto: SetActiveDto, @CurrentUser() user: UserDto) {
-    return this.service.setActive(user, id, dto.isActive);
+  @DefPut('activate/:id') activate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, true);
+  }
+  @DefPut('deactivate/:id') deactivate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, false);
   }
   @DefDelete(':id') remove(@Param('id') id: string, @CurrentUser() user: UserDto) {
     return this.service.softDelete(user, id);
@@ -88,9 +89,11 @@ export class AdminReasonCodeController {
   update(@Param('id') id: string, @Body() dto: UpdateReasonCodeDto, @CurrentUser() user: UserDto) {
     return this.service.update(user, id, dto);
   }
-  @DefPut(':id/active')
-  setActive(@Param('id') id: string, @Body() dto: SetActiveDto, @CurrentUser() user: UserDto) {
-    return this.service.setActive(user, id, dto.isActive);
+  @DefPut('activate/:id') activate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, true);
+  }
+  @DefPut('deactivate/:id') deactivate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, false);
   }
   @DefDelete(':id') remove(@Param('id') id: string, @CurrentUser() user: UserDto) {
     return this.service.softDelete(user, id);
@@ -118,9 +121,11 @@ export class AdminCustomerGroupController {
   update(@Param('id') id: string, @Body() dto: UpdateCatalogDto, @CurrentUser() user: UserDto) {
     return this.service.update(user, id, dto);
   }
-  @DefPut(':id/active')
-  setActive(@Param('id') id: string, @Body() dto: SetActiveDto, @CurrentUser() user: UserDto) {
-    return this.service.setActive(user, id, dto.isActive);
+  @DefPut('activate/:id') activate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, true);
+  }
+  @DefPut('deactivate/:id') deactivate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, false);
   }
   @DefDelete(':id') remove(@Param('id') id: string, @CurrentUser() user: UserDto) {
     return this.service.softDelete(user, id);
@@ -148,9 +153,11 @@ export class AdminTerritoryController {
   update(@Param('id') id: string, @Body() dto: UpdateTerritoryDto, @CurrentUser() user: UserDto) {
     return this.service.update(user, id, dto);
   }
-  @DefPut(':id/active')
-  setActive(@Param('id') id: string, @Body() dto: SetActiveDto, @CurrentUser() user: UserDto) {
-    return this.service.setActive(user, id, dto.isActive);
+  @DefPut('activate/:id') activate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, true);
+  }
+  @DefPut('deactivate/:id') deactivate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, false);
   }
   @DefDelete(':id') remove(@Param('id') id: string, @CurrentUser() user: UserDto) {
     return this.service.softDelete(user, id);
@@ -178,9 +185,11 @@ export class AdminSalesStageController {
   update(@Param('id') id: string, @Body() dto: UpdateSalesStageDto, @CurrentUser() user: UserDto) {
     return this.service.update(user, id, dto);
   }
-  @DefPut(':id/active')
-  setActive(@Param('id') id: string, @Body() dto: SetActiveDto, @CurrentUser() user: UserDto) {
-    return this.service.setActive(user, id, dto.isActive);
+  @DefPut('activate/:id') activate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, true);
+  }
+  @DefPut('deactivate/:id') deactivate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, false);
   }
   @DefDelete(':id') remove(@Param('id') id: string, @CurrentUser() user: UserDto) {
     return this.service.softDelete(user, id);
