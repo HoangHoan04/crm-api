@@ -1,0 +1,344 @@
+import { Body, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  CurrentUser,
+  DefController,
+  DefDelete,
+  DefGet,
+  DefPatch,
+  DefPost,
+  DefPut,
+} from '~/common/core/decorator';
+import { JwtAuthGuard, PermissionGuard } from '~/common/guards';
+import { PaginationDto, UserDto } from '~/dto';
+import { CatalogFilterDto } from '../../catalog/dto';
+import { NoteDto } from '../../privacy/dto';
+import {
+  AssignOutletDto,
+  CashMoveDto,
+  CloseShiftDto,
+  CreatePosSaleDto,
+  DistributorOrderFilterDto,
+  DistributorReturnDto,
+  EndOutletDto,
+  ImportSettlementDto,
+  IngestOrderDto,
+  MpOrderFilterDto,
+  OpenShiftDto,
+  PosReturnDto,
+  PosSaleFilterDto,
+  ReceiveReturnDto,
+  SaveDistributorDto,
+  SaveDistributorOrderDto,
+  SaveItemMapDto,
+  SavePosProfileDto,
+  SaveShopDto,
+  SettlementFilterDto,
+  ShiftFilterDto,
+  StatusEventDto,
+  StockMoveDto,
+  StockPushDto,
+  StockReportQueryDto,
+  UpdateDistributorDto,
+  UpdatePosProfileDto,
+} from '../dto';
+import { DistributorService } from '../services/distributor.service';
+import { MarketplaceService } from '../services/marketplace.service';
+import { PosProfileService, PosService } from '../services/pos.service';
+
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('pos-profiles')
+export class AdminPosProfileController {
+  constructor(private readonly service: PosProfileService) {}
+  @DefPost('') create(@Body() dto: SavePosProfileDto, @CurrentUser() user: UserDto) {
+    return this.service.create(dto, user);
+  }
+  @DefPost('pagination') pagination(@Body() body: PaginationDto<CatalogFilterDto>) {
+    return this.service.pagination(body);
+  }
+  @DefGet('select-box') selectBox() {
+    return this.service.selectBox();
+  }
+  @DefGet(':id') findOne(@Param('id') id: string) {
+    return this.service.findOne(id);
+  }
+  @DefPatch(':id') update(
+    @Param('id') id: string,
+    @Body() dto: UpdatePosProfileDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.update(user, id, dto as any);
+  }
+  @DefPut('activate/:id') activate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, true);
+  }
+  @DefPut('deactivate/:id') deactivate(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.setActive(user, id, false);
+  }
+}
+
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('pos-shifts')
+export class AdminPosShiftController {
+  constructor(private readonly service: PosService) {}
+  @DefGet('current', { summary: 'Ca đang mở của tôi (không có số hệ thống tính)' }) current(
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.current(user);
+  }
+  @DefPost('open') open(@Body() dto: OpenShiftDto, @CurrentUser() user: UserDto) {
+    return this.service.openShift(user, dto);
+  }
+  @DefPost('cash-move') cashMove(@Body() dto: CashMoveDto, @CurrentUser() user: UserDto) {
+    return this.service.cashMove(user, dto);
+  }
+  @DefPost('close', { summary: 'Đóng ca: nhập số thực đếm (QT-66, QT-67)' }) close(
+    @Body() dto: CloseShiftDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.closeShift(user, dto);
+  }
+  @DefPost('pagination') pagination(@Body() body: PaginationDto<ShiftFilterDto>) {
+    return this.service.shiftPagination(body);
+  }
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.shiftDetail(user, id);
+  }
+  @DefPut(':id/approve') approve(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.approveShift(user, id);
+  }
+}
+
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('pos-sales')
+export class AdminPosSaleController {
+  constructor(private readonly service: PosService) {}
+  @DefPost('') create(@Body() dto: CreatePosSaleDto, @CurrentUser() user: UserDto) {
+    return this.service.createSale(user, dto);
+  }
+  @DefPost('pagination') pagination(@Body() body: PaginationDto<PosSaleFilterDto>) {
+    return this.service.salePagination(body);
+  }
+  @DefGet(':id') findOne(@Param('id') id: string) {
+    return this.service.saleDetail(id);
+  }
+  @DefPost(':id/return', { summary: 'Trả hàng theo hóa đơn gốc (QT-69)' }) return(
+    @Param('id') id: string,
+    @Body() dto: PosReturnDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.returnSale(user, id, dto);
+  }
+  @DefPut(':id/cancel') cancel(
+    @Param('id') id: string,
+    @Body() dto: NoteDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.cancelSale(user, id, dto.note);
+  }
+}
+
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('marketplace-shops')
+export class AdminMarketplaceShopController {
+  constructor(private readonly service: MarketplaceService) {}
+  @DefPost('') create(@Body() dto: SaveShopDto, @CurrentUser() user: UserDto) {
+    return this.service.createShop(user, dto);
+  }
+  @DefGet('') list() {
+    return this.service.listShops();
+  }
+  @DefGet(':id') findOne(@Param('id') id: string) {
+    return this.service.shopDetail(id);
+  }
+  @DefPatch(':id') update(
+    @Param('id') id: string,
+    @Body() dto: SaveShopDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.updateShop(user, id, dto);
+  }
+  @DefPost(':id/maps', { summary: 'Ghép mã hàng của sàn (QT-72)' }) saveMap(
+    @Param('id') id: string,
+    @Body() dto: SaveItemMapDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.saveMap(user, id, dto);
+  }
+  @DefDelete(':id/maps/:mapId') removeMap(
+    @Param('id') id: string,
+    @Param('mapId') mapId: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.removeMap(user, id, mapId);
+  }
+  @DefPost(':id/stock-push', { summary: 'Tính số tồn đẩy lên sàn (QT-75)' }) stockPush(
+    @Param('id') id: string,
+    @Body() dto: StockPushDto,
+  ) {
+    return this.service.stockPush(id, dto);
+  }
+}
+
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('marketplace-orders')
+export class AdminMarketplaceOrderController {
+  constructor(private readonly service: MarketplaceService) {}
+  @DefPost('ingest', { summary: 'Nhận đơn từ sàn, chống trùng (QT-71)' }) ingest(
+    @Body() dto: IngestOrderDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.ingest(user, dto);
+  }
+  @DefPost('status', { summary: 'Trạng thái từ sàn, không lùi (QT-73)' }) status(
+    @Body() dto: StatusEventDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.status(user, dto);
+  }
+  @DefPost('pagination') pagination(@Body() body: PaginationDto<MpOrderFilterDto>) {
+    return this.service.orderPagination(body);
+  }
+  @DefGet('summary') summary() {
+    return this.service.summary();
+  }
+  @DefGet(':id') findOne(@Param('id') id: string) {
+    return this.service.orderDetail(id);
+  }
+  @DefPut(':id/receive-return', { summary: 'Kho nhận hàng hoàn (QT-74)' }) receiveReturn(
+    @Param('id') id: string,
+    @Body() dto: ReceiveReturnDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.receiveReturn(user, id, dto);
+  }
+}
+
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('marketplace-settlements')
+export class AdminMarketplaceSettlementController {
+  constructor(private readonly service: MarketplaceService) {}
+  @DefPost('') import(@Body() dto: ImportSettlementDto, @CurrentUser() user: UserDto) {
+    return this.service.importSettlement(user, dto);
+  }
+  @DefPost('pagination') pagination(@Body() body: PaginationDto<SettlementFilterDto>) {
+    return this.service.settlementPagination(body);
+  }
+  @DefGet(':id') findOne(@Param('id') id: string) {
+    return this.service.settlementDetail(id);
+  }
+}
+
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('distributors')
+export class AdminDistributorController {
+  constructor(private readonly service: DistributorService) {}
+  @DefPost('') create(@Body() dto: SaveDistributorDto, @CurrentUser() user: UserDto) {
+    return this.service.create(user, dto);
+  }
+  @DefGet('') list() {
+    return this.service.list();
+  }
+  @DefGet('select-box') selectBox() {
+    return this.service.selectBox();
+  }
+  @DefGet(':customerId') findOne(@Param('customerId') id: string) {
+    return this.service.detail(id);
+  }
+  @DefPatch(':customerId') update(
+    @Param('customerId') id: string,
+    @Body() dto: UpdateDistributorDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.update(user, id, dto);
+  }
+  @DefGet(':customerId/outlet-options') outletOptions(@Param('customerId') id: string) {
+    return this.service.outletOptions(id);
+  }
+  @DefPost(':customerId/outlets', { summary: 'Gán điểm bán (QT-80)' }) assign(
+    @Param('customerId') id: string,
+    @Body() dto: AssignOutletDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.assignOutlet(user, id, dto);
+  }
+  @DefPut('outlets/:id/end') endOutlet(
+    @Param('id') id: string,
+    @Body() dto: EndOutletDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.endOutlet(user, id, dto.effectiveTo);
+  }
+  @DefPost(':customerId/stock-moves') addMove(
+    @Param('customerId') id: string,
+    @Body() dto: StockMoveDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.addMove(user, id, dto);
+  }
+  @DefGet(':customerId/stock-report') stockReport(
+    @Param('customerId') id: string,
+    @Query() q: StockReportQueryDto,
+  ) {
+    return this.service.stockReport(id, q.from, q.to);
+  }
+}
+
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('distributor-orders')
+export class AdminDistributorOrderController {
+  constructor(private readonly service: DistributorService) {}
+  @DefPost('') create(@Body() dto: SaveDistributorOrderDto, @CurrentUser() user: UserDto) {
+    return this.service.createOrder(user, dto);
+  }
+  @DefPost('pagination') pagination(@Body() body: PaginationDto<DistributorOrderFilterDto>) {
+    return this.service.orderPagination(body);
+  }
+  @DefGet('distributor-options', { summary: 'Nhà phân phối (cho người lấy đơn)' })
+  distributorOptions() {
+    return this.service.selectBox();
+  }
+  @DefGet('outlet-options/:distributorId', { summary: 'Điểm bán đang thuộc nhà phân phối' })
+  outletOptions(@Param('distributorId') id: string) {
+    return this.service.outletOptions(id);
+  }
+  @DefGet(':id') findOne(@Param('id') id: string) {
+    return this.service.orderDetail(id);
+  }
+  @DefPatch(':id') update(
+    @Param('id') id: string,
+    @Body() dto: SaveDistributorOrderDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.updateOrder(user, id, dto);
+  }
+  @DefPut(':id/confirm', { summary: 'Xác nhận, kiểm tồn nhà phân phối (QT-79)' }) confirm(
+    @Param('id') id: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.confirmOrder(user, id);
+  }
+  @DefPut(':id/deliver') deliver(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.deliverOrder(user, id);
+  }
+  @DefPost(':id/return') return(
+    @Param('id') id: string,
+    @Body() dto: DistributorReturnDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.returnOrder(user, id, dto);
+  }
+  @DefPut(':id/cancel') cancel(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.cancelOrder(user, id);
+  }
+}
+
+export const CHANNEL_CONTROLLERS = [
+  AdminPosProfileController,
+  AdminPosShiftController,
+  AdminPosSaleController,
+  AdminMarketplaceShopController,
+  AdminMarketplaceOrderController,
+  AdminMarketplaceSettlementController,
+  AdminDistributorController,
+  AdminDistributorOrderController,
+];

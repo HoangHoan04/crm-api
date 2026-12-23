@@ -14,6 +14,8 @@ import {
   ProductEntity,
   QuotationEntity,
   QuotationLineEntity,
+  DistributorProfileEntity,
+  DistributorStockMoveEntity,
   SalesOrderEntity,
   SalesStageEntity,
 } from '~/entities';
@@ -49,6 +51,33 @@ export class SalesOrderService {
 
   private err(key: string): never {
     throw new BusinessException(this.i18n.commonTranslate(key));
+  }
+
+  /** CRM-08: giao cho nhà phân phối thì ghi nhập (sell-in) vào sổ tồn của họ. */
+  private async recordDistributorSellIn(
+    user: UserDto,
+    o: SalesOrderEntity,
+    lines: { productId: string; qty: number }[],
+  ) {
+    const isDistributor = await this.repo.manager.count(DistributorProfileEntity, {
+      where: { customerId: o.customerId, isDeleted: false },
+    });
+    if (!isDistributor) return;
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
+      new Date(),
+    );
+    for (const l of lines)
+      if (l.qty > 0)
+        await this.repo.manager.insert(DistributorStockMoveEntity, {
+          distributorId: o.customerId,
+          productId: l.productId,
+          moveDate: day,
+          moveType: 'sell_in',
+          qtyChange: l.qty,
+          refType: 'sales_order',
+          refId: o.id,
+          createdBy: user.id,
+        } as any);
   }
 
   async getOrFail(id: string) {
@@ -457,6 +486,11 @@ export class SalesOrderService {
     );
     const status = deliveryStatus === 'full' ? 'completed' : 'in_progress';
     await this.repo.update(id, { deliveryStatus, status, updatedBy: user.id });
+    await this.recordDistributorSellIn(
+      user,
+      o,
+      dto.lines.map(d => ({ productId: byId.get(d.lineId)!.productId, qty: d.qty })),
+    );
     await this.log.action(
       user,
       'SalesOrderEntity',

@@ -15,8 +15,8 @@ Mã trong code (NV-xx, QT-xx) trỏ về đúng mục trong tài liệu phân t�
 | CRM-04 | Tiềm năng & cơ hội | **Xong phần API lõi** |
 | CRM-05 | Báo giá & đơn hàng | **Xong** |
 | CRM-06 | Chăm sóc khách hàng (ticket, SLA) | **Xong** |
-| CRM-07 | Dữ liệu cá nhân (đồng ý, yêu cầu của chủ thể dữ liệu) | Chưa làm |
-| CRM-08 | Kênh bán (sàn, POS, nhà phân phối) | Chưa làm |
+| CRM-07 | Dữ liệu cá nhân (đồng ý, yêu cầu của chủ thể dữ liệu) | **Xong** |
+| CRM-08 | Kênh bán (sàn, POS, nhà phân phối) | **Xong** |
 
 ## Chạy trên máy
 
@@ -105,6 +105,43 @@ Gán vai trò cho nhân viên ở màn Nhân sự của crm-admin. Tài khoản 
 - Seed sẵn lịch "Giờ hành chính" và ngày lễ dương lịch 2027; **Tết Nguyên đán, Giỗ Tổ và ngày nghỉ bù phải tự thêm** theo thông báo hằng năm.
 
 Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng tiềm năng, nên bấm hai lần không tạo hai khách.
+
+## API CRM-07
+
+| Nhóm | Đường dẫn | Ghi chú |
+|---|---|---|
+| Đồng ý | `/consents` | `grant` (bắt buộc nguồn và nội dung đã đồng ý), `revoke`, `subject/:type/:id`, `:id/history`, `summary` |
+| Không quảng cáo | `/do-not-contact` | Thêm lẻ, `import` hàng loạt; số điện thoại chuẩn hóa nên +84… và 0… là một |
+| Giới hạn gửi | `/sending-rules` | Có ngày hiệu lực; thêm bản mới thì bản cũ hết hiệu lực hôm trước (QT-61) |
+| Gửi tin | `/messages` | `check` (xem có được gửi không), `send`, nhật ký `pagination` |
+| Chiến dịch | `/campaigns` | Thêm người nhận theo danh sách hoặc loại khách, `run`, `complete`, `cancel` |
+| Yêu cầu dữ liệu | `/data-requests` | `acknowledge`, `extend` (một lần), `complete`, `reject`, `export` (bản sao dữ liệu), `summary` |
+
+- Mọi tin đi qua một cổng kiểm tra: có địa chỉ → chưa rút đồng ý → đã đồng ý quảng cáo kênh đó → không trong danh sách không quảng cáo → không đang khiếu nại → trong khung giờ → chưa đủ số tin 24 giờ (cộng mọi chiến dịch). Bị chặn vẫn ghi nhật ký kèm lý do.
+- Tin phục vụ giao dịch (`purpose = service`) không cần đồng ý quảng cáo (QT-59).
+- Giới hạn seed theo Nghị định 91/2020: SMS 3 tin 7:00–22:00, gọi 1 cuộc 8:00–17:00, email 3 thư. Đã có dự thảo nghị định mới: kiểm tra trước khi dùng thật.
+- Rút đồng ý dừng ngay và chuyển người đó khỏi mọi chiến dịch đang chờ; người đã rút không được thêm vào danh sách sau (QT-10).
+- Hạn yêu cầu dữ liệu theo Nghị định 356/2025: phản hồi trong 2 ngày làm việc (tính theo lịch làm việc); rút đồng ý/hạn chế/phản đối 15 ngày, xem/sửa/bản sao 10 ngày, xóa 20 ngày (dài hơn khi có bên thứ ba). Hạn tính theo ngày lịch.
+- Hoàn thành yêu cầu xóa: ẩn danh tên, số điện thoại, email, địa chỉ (giữ chứng từ bán hàng); khách doanh nghiệp chỉ ẩn danh người liên hệ.
+- Gửi tin thật cần nối nhà cung cấp tại `MessagingService.deliver`; hiện chỉ ghi nhận đã chuyển đi.
+
+## API CRM-08
+
+| Nhóm | Đường dẫn | Ghi chú |
+|---|---|---|
+| Quầy | `/pos-profiles` | Mỗi quầy có khách lẻ riêng, mức chênh lệch tiền mặt cho phép |
+| Ca | `/pos-shifts` | `open`, `current`, `cash-move`, `close` (nhập số thực đếm), `:id/approve` |
+| Hóa đơn quầy | `/pos-sales` | Bán (giá lấy từ bảng giá), `:id/return`, `:id/cancel` |
+| Gian hàng sàn | `/marketplace-shops` | Ghép mã `:id/maps`, tính tồn đẩy lên sàn `:id/stock-push` |
+| Đơn sàn | `/marketplace-orders` | `ingest`, `status`, `:id/receive-return`, `summary`; lọc `needsMapping`, `unpaidOverdue` |
+| Đối soát sàn | `/marketplace-settlements` | Nhập kỳ sàn trả tiền, so từng đơn |
+| Nhà phân phối | `/distributors` | Hồ sơ, gán điểm bán, `stock-moves`, `stock-report?from&to` |
+| Đơn bán ra | `/distributor-orders` | Tạo, `confirm` (kiểm tồn), `deliver`, `return`, `cancel` |
+
+- Quầy: một thu ngân một ca, một quầy một ca (chỉ mục duy nhất trong CSDL); không ca không bán; thu ngân không thấy số hệ thống khi ca đang mở; chênh lệch vượt mức phải ghi lý do; quản lý duyệt, không tự duyệt; giảm giá tay và hủy hóa đơn cần vai trò `QUAN_LY_CUA_HANG`; trả hàng hoàn đúng hình thức đã trả; gửi lại cùng `clientRef` không tạo trùng.
+- Sàn: chống trùng theo gian hàng + mã đơn; mã chưa ghép vào hàng chờ, ghép xong tự giải phóng; trạng thái chỉ tiến, không lùi; sàn báo hoàn chỉ là "đang hoàn" tới khi kho nhận; giá trị bán = tiền hàng − người bán giảm, phí sàn ghi riêng; đơn không có khách dùng khách chung của gian hàng.
+- Nhà phân phối: giao hàng từ đơn hàng công ty cho khách có hồ sơ nhà phân phối thì tự ghi nhập vào sổ tồn của họ; đơn bán ra không tạo doanh thu công ty; vượt tồn thì cảnh báo hoặc chặn theo cấu hình; điểm bán chỉ thuộc một nhà phân phối mỗi nhóm hàng tại một thời điểm, đơn ngoài địa bàn được đánh dấu.
+- Chưa làm: trừ tồn kho công ty và hóa đơn điện tử (thuộc hệ thống kho/kế toán), tích điểm, cổng cho nhà phân phối tự đăng nhập (QT-83), kết nối API thật của sàn.
 
 ## Kiểm tra
 

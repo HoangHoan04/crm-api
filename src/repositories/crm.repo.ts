@@ -1,4 +1,29 @@
 import {
+  PosProfileEntity,
+  PosShiftEntity,
+  PosShiftPaymentEntity,
+  PosCashMoveEntity,
+  PosSaleEntity,
+  PosSaleLineEntity,
+  MarketplaceShopEntity,
+  MarketplaceItemMapEntity,
+  MarketplaceOrderEntity,
+  MarketplaceOrderLineEntity,
+  MarketplaceSettlementEntity,
+  MarketplaceSettlementLineEntity,
+  DistributorProfileEntity,
+  DistributorOutletEntity,
+  DistributorOrderEntity,
+  DistributorOrderLineEntity,
+  DistributorStockMoveEntity,
+  ConsentEntity,
+  ConsentEventEntity,
+  DoNotContactEntity,
+  SendingRuleEntity,
+  CampaignEntity,
+  CampaignMemberEntity,
+  MessageLogEntity,
+  DataSubjectRequestEntity,
   ContactEntity,
   CustomerEntity,
   CustomerGroupEntity,
@@ -106,3 +131,78 @@ export class TicketPauseRepo extends PrimaryRepo<TicketPauseEntity> {}
 
 @CustomRepository(TicketCommentEntity)
 export class TicketCommentRepo extends PrimaryRepo<TicketCommentEntity> {}
+
+@CustomRepository(ConsentEntity)
+export class ConsentRepo extends PrimaryRepo<ConsentEntity> {}
+
+@CustomRepository(ConsentEventEntity)
+export class ConsentEventRepo extends PrimaryRepo<ConsentEventEntity> {}
+
+@CustomRepository(DoNotContactEntity)
+export class DoNotContactRepo extends PrimaryRepo<DoNotContactEntity> {}
+
+@CustomRepository(SendingRuleEntity)
+export class SendingRuleRepo extends PrimaryRepo<SendingRuleEntity> {}
+
+@CustomRepository(CampaignEntity)
+export class CampaignRepo extends PrimaryRepo<CampaignEntity> {}
+
+@CustomRepository(CampaignMemberEntity)
+export class CampaignMemberRepo extends PrimaryRepo<CampaignMemberEntity> {}
+
+@CustomRepository(MessageLogEntity)
+export class MessageLogRepo extends PrimaryRepo<MessageLogEntity> {}
+
+@CustomRepository(DataSubjectRequestEntity)
+export class DataSubjectRequestRepo extends PrimaryRepo<DataSubjectRequestEntity> {}
+
+@CustomRepository(PosProfileEntity)
+export class PosProfileRepo extends PrimaryRepo<PosProfileEntity> {}
+
+@CustomRepository(PosShiftEntity)
+export class PosShiftRepo extends PrimaryRepo<PosShiftEntity> {}
+
+@CustomRepository(PosShiftPaymentEntity)
+export class PosShiftPaymentRepo extends PrimaryRepo<PosShiftPaymentEntity> {}
+
+@CustomRepository(PosCashMoveEntity)
+export class PosCashMoveRepo extends PrimaryRepo<PosCashMoveEntity> {}
+
+@CustomRepository(PosSaleEntity)
+export class PosSaleRepo extends PrimaryRepo<PosSaleEntity> {}
+
+@CustomRepository(PosSaleLineEntity)
+export class PosSaleLineRepo extends PrimaryRepo<PosSaleLineEntity> {}
+
+@CustomRepository(MarketplaceShopEntity)
+export class MarketplaceShopRepo extends PrimaryRepo<MarketplaceShopEntity> {}
+
+@CustomRepository(MarketplaceItemMapEntity)
+export class MarketplaceItemMapRepo extends PrimaryRepo<MarketplaceItemMapEntity> {}
+
+@CustomRepository(MarketplaceOrderEntity)
+export class MarketplaceOrderRepo extends PrimaryRepo<MarketplaceOrderEntity> {}
+
+@CustomRepository(MarketplaceOrderLineEntity)
+export class MarketplaceOrderLineRepo extends PrimaryRepo<MarketplaceOrderLineEntity> {}
+
+@CustomRepository(MarketplaceSettlementEntity)
+export class MarketplaceSettlementRepo extends PrimaryRepo<MarketplaceSettlementEntity> {}
+
+@CustomRepository(MarketplaceSettlementLineEntity)
+export class MarketplaceSettlementLineRepo extends PrimaryRepo<MarketplaceSettlementLineEntity> {}
+
+@CustomRepository(DistributorProfileEntity)
+export class DistributorProfileRepo extends PrimaryRepo<DistributorProfileEntity> {}
+
+@CustomRepository(DistributorOutletEntity)
+export class DistributorOutletRepo extends PrimaryRepo<DistributorOutletEntity> {}
+
+@CustomRepository(DistributorOrderEntity)
+export class DistributorOrderRepo extends PrimaryRepo<DistributorOrderEntity> {}
+
+@CustomRepository(DistributorOrderLineEntity)
+export class DistributorOrderLineRepo extends PrimaryRepo<DistributorOrderLineEntity> {}
+
+@CustomRepository(DistributorStockMoveEntity)
+export class DistributorStockMoveRepo extends PrimaryRepo<DistributorStockMoveEntity> {}

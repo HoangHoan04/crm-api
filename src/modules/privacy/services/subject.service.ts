@@ -1,0 +1,142 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { normalizeEmail, normalizePhone } from '~/common/helpers/phone.helper';
+import { UserDto } from '~/dto';
+import { ContactRepo, CustomerRepo, LeadRepo } from '~/repositories';
+import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
+import { addressKind } from '../privacy.rules';
+
+export interface SubjectInfo {
+  type: string;
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  /** Khách hàng liên quan, để kiểm tra khiếu nại đang mở (QT-49). */
+  customerId: string | null;
+  customerType?: string;
+}
+
+export const ANONYMIZED = 'Đã xóa theo yêu cầu';
+
+/** Tra cứu và ẩn danh chủ thể dữ liệu (khách hàng, người liên hệ, tiềm năng). */
+@Injectable()
+export class SubjectService {
+  constructor(
+    private readonly customers: CustomerRepo,
+    private readonly contacts: ContactRepo,
+    private readonly leads: LeadRepo,
+    private readonly i18n: I18nCustomService,
+  ) {}
+
+  async find(type: string, id: string): Promise<SubjectInfo | null> {
+    if (type === 'customer') {
+      const c = await this.customers.findOne({ where: { id, isDeleted: false } });
+      return c
+        ? {
+            type,
+            id,
+            name: c.name,
+            phone: normalizePhone(c.phone),
+            email: normalizeEmail(c.email),
+            customerId: c.id,
+            customerType: c.customerType,
+          }
+        : null;
+    }
+    if (type === 'contact') {
+      const c = await this.contacts.findOne({ where: { id, isDeleted: false } });
+      return c
+        ? {
+            type,
+            id,
+            name: c.fullName,
+            phone: normalizePhone(c.phone),
+            email: normalizeEmail(c.email),
+            customerId: c.customerId ?? null,
+          }
+        : null;
+    }
+    if (type === 'lead') {
+      const l = await this.leads.findOne({ where: { id, isDeleted: false } });
+      return l
+        ? {
+            type,
+            id,
+            name: l.companyName ? `${l.fullName} (${l.companyName})` : l.fullName,
+            phone: normalizePhone(l.phone),
+            email: normalizeEmail(l.email),
+            customerId: l.convertedCustomerId ?? null,
+          }
+        : null;
+    }
+    return null;
+  }
+
+  async get(type: string, id: string): Promise<SubjectInfo> {
+    const s = await this.find(type, id);
+    if (!s) throw new NotFoundException(this.i18n.commonTranslate('subject_not_found'));
+    return s;
+  }
+
+  addressOf(s: SubjectInfo, channel: string): string | null {
+    return addressKind(channel) === 'email' ? s.email : s.phone;
+  }
+
+  /** Dữ liệu gốc của chủ thể, dùng cho yêu cầu xem/nhận bản sao. */
+  async raw(type: string, id: string) {
+    if (type === 'customer')
+      return this.customers.findOne({
+        where: { id },
+        relations: { customerGroup: true, territory: true },
+      });
+    if (type === 'contact') return this.contacts.findOne({ where: { id } });
+    return this.leads.findOne({ where: { id } });
+  }
+
+  /**
+   * Ẩn danh dữ liệu cá nhân. Không xóa dòng vì còn chứng từ bán hàng liên quan;
+   * chỉ thay tên, bỏ số điện thoại, email, địa chỉ. Khách doanh nghiệp không phải dữ liệu cá nhân:
+   * chỉ ẩn danh người liên hệ của họ.
+   */
+  async anonymize(user: UserDto, s: SubjectInfo): Promise<string[]> {
+    const done: string[] = [];
+    const wipe = { phone: null, phoneNormalized: null, email: null, updatedBy: user.id } as any;
+    if (s.type === 'lead') {
+      await this.leads.update(s.id, {
+        ...wipe,
+        fullName: ANONYMIZED,
+        companyName: null,
+        taxCode: null,
+        need: null,
+      });
+      done.push('lead');
+    } else if (s.type === 'contact') {
+      await this.contacts.update(s.id, { ...wipe, fullName: ANONYMIZED, jobTitle: null });
+      done.push('contact');
+    } else {
+      if (s.customerType === 'individual') {
+        await this.customers.update(s.id, {
+          ...wipe,
+          name: ANONYMIZED,
+          address: null,
+          taxCode: null,
+        });
+        done.push('customer');
+      }
+      const cs = await this.contacts.find({ where: { customerId: s.id, isDeleted: false } });
+      for (const c of cs)
+        await this.contacts.update(c.id, { ...wipe, fullName: ANONYMIZED, jobTitle: null });
+      if (cs.length) done.push(`${cs.length} contacts`);
+      const ls = await this.leads.find({ where: { convertedCustomerId: s.id, isDeleted: false } });
+      for (const l of ls)
+        await this.leads.update(l.id, {
+          ...wipe,
+          fullName: ANONYMIZED,
+          companyName: null,
+          need: null,
+        });
+      if (ls.length) done.push(`${ls.length} leads`);
+    }
+    return done;
+  }
+}

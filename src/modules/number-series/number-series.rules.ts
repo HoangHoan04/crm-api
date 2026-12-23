@@ -6,6 +6,11 @@ export const DOC_PREFIX = {
   quotation: 'BG',
   salesOrder: 'DH',
   ticket: 'YC',
+  campaign: 'CD',
+  dataRequest: 'DL',
+  posShift: 'CA',
+  posSale: 'BL',
+  distributorOrder: 'DP',
 } as const;
 
 export type DocType = keyof typeof DOC_PREFIX;

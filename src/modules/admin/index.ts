@@ -30,6 +30,10 @@ import { AdminOpportunityController } from '../opportunity/controllers/admin-opp
 import { RoleModule } from '../role';
 import { SalesModule } from '../sales';
 import { SupportModule } from '../support';
+import { PrivacyModule } from '../privacy';
+import { ChannelModule } from '../channel';
+import { CHANNEL_CONTROLLERS } from '../channel/controllers/admin-channel.controllers';
+import { PRIVACY_CONTROLLERS } from '../privacy/controllers/admin-privacy.controllers';
 import { SUPPORT_CONTROLLERS } from '../support/controllers/admin-support.controllers';
 import { SALES_CONTROLLERS } from '../sales/controllers/admin-sales.controllers';
 import { AdminRoleController } from '../role/controllers/admin-role.controller';
@@ -53,6 +57,8 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     AdminOpportunityController,
     ...SALES_CONTROLLERS,
     ...SUPPORT_CONTROLLERS,
+    ...PRIVACY_CONTROLLERS,
+    ...CHANNEL_CONTROLLERS,
   ],
   imports: [
     PermissionModule,
@@ -69,6 +75,8 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     OpportunityModule,
     SalesModule,
     SupportModule,
+    PrivacyModule,
+    ChannelModule,
   ],
   exports: [],
 })
