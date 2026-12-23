@@ -336,7 +336,7 @@ export class InvoiceService extends FinanceBase {
          UNION ALL
          SELECT to_char(p."receivedDate", 'YYYY-MM-DD'), p.code, p.reference,
                 CASE WHEN p.kind = 'refund' THEN 'Hoàn tiền' ELSE 'Phiếu thu' END,
-                CASE WHEN p.kind = 'refund' THEN -p.amount ELSE 0 END,
+                CASE WHEN p.kind = 'refund' THEN p.amount ELSE 0 END,
                 CASE WHEN p.kind = 'receipt' THEN p.amount ELSE 0 END
            FROM payments p WHERE p."customerId" = $1 AND p.status = 'posted' AND p.method <> 'offset' AND p."isDeleted" = false
        ) x ORDER BY d, code`,

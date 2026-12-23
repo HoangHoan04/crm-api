@@ -414,7 +414,8 @@ export class ReportService {
       where += ` AND c."ownerEmployeeId" = $${params.length}`;
     }
     const rows: any[] = await this.m.query(
-      `SELECT c.code, c.name, c."customerType", c."taxCode", c.phone, c.email, c.address, g.name AS "group", e."fullName" AS owner
+      `SELECT c.code, c.name, c."customerType", c."taxCode", c.phone, c.email, c.address, g.name AS "group", e."fullName" AS owner,
+              EXISTS (SELECT 1 FROM consents k WHERE k."subjectType" = 'customer' AND k."subjectId" = c.id AND k.purpose = 'marketing' AND k.status = 'granted' AND k."isDeleted" = false) AS "mkt"
          FROM customers c LEFT JOIN customer_groups g ON g.id = c."customerGroupId" LEFT JOIN employees e ON e.id = c."ownerEmployeeId"
         WHERE c."isDeleted" = false${s.sql}${where} ORDER BY c.code`,
       params,
@@ -441,11 +442,23 @@ export class ReportService {
       'Địa chỉ',
       'Loại khách',
       'Phụ trách',
+      'Đồng ý nhận quảng cáo',
     ];
     const csv = [
       head.join(','),
       ...rows.map(r =>
-        [r.code, r.name, r.customerType, r.taxCode, r.phone, r.email, r.address, r.group, r.owner]
+        [
+          r.code,
+          r.name,
+          r.customerType,
+          r.taxCode,
+          r.phone,
+          r.email,
+          r.address,
+          r.group,
+          r.owner,
+          r.mkt ? 'Có' : 'Không',
+        ]
           .map(esc)
           .join(','),
       ),

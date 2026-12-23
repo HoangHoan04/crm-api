@@ -72,8 +72,16 @@ export function dueDateOf(
   return addDays(start, creditDays || 0);
 }
 
-export const outstandingOf = (i: { total: number; paidAmount: number; creditedAmount: number }) =>
-  r2(Number(i.total) - Number(i.paidAmount) - Number(i.creditedAmount));
+export const outstandingOf = (i: {
+  total: number;
+  paidAmount: number;
+  creditedAmount: number;
+  kind?: string;
+  status?: string;
+}) =>
+  i.kind === 'credit_note' || i.status === 'cancelled'
+    ? 0
+    : r2(Number(i.total) - Number(i.paidAmount) - Number(i.creditedAmount));
 
 /** Nhóm tuổi nợ và việc cần làm (bảng NV-07). */
 export type AgingBucket = 'not_due' | 'due_soon' | 'd1_30' | 'd31_60' | 'over_60';

@@ -297,5 +297,6 @@
   "commission_not_approved": "Kỳ chưa được duyệt",
   "campaign_already_approved": "Chiến dịch đã duyệt",
   "campaign_approver_only": "Cần giám đốc hoặc giám đốc kinh doanh duyệt",
-  "campaign_not_approved": "Chiến dịch có ngân sách phải được duyệt trước khi gửi"
+  "campaign_not_approved": "Chiến dịch có ngân sách phải được duyệt trước khi gửi",
+  "payment_commission_locked": "Khoản thu đã tính vào kỳ hoa hồng đã khóa; không hủy được. Lập phiếu chi hoàn hoặc điều chỉnh ở kỳ sau."
 }

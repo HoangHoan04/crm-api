@@ -54,7 +54,15 @@ export class LoyaltyService {
 
   async saveProgram(user: UserDto, dto: SaveProgramDto, id?: string) {
     if (id) await this.programs.update(id, { ...dto, updatedBy: user.id });
-    else await this.programs.insert({ ...dto, createdBy: user.id } as any);
+    else {
+      // Chương trình mới thay chương trình đang chạy: chương trình cũ kết thúc trước ngày áp dụng một ngày.
+      await this.programs.query(
+        `UPDATE loyalty_programs SET "effectiveTo" = (CAST($1 AS date) - 1)
+          WHERE "isDeleted" = false AND "effectiveTo" IS NULL AND "effectiveFrom" < $1`,
+        [dto.effectiveFrom],
+      );
+      await this.programs.insert({ ...dto, createdBy: user.id } as any);
+    }
     return { message: this.i18n.commonTranslate(id ? 'update_success' : 'create_success') };
   }
 

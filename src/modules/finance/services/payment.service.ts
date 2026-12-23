@@ -1,3 +1,4 @@
+import { BusinessException } from '~/common/systems/exceptions';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { In } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
@@ -221,7 +222,16 @@ export class PaymentService extends FinanceBase {
     });
     if (!p || p.status !== 'posted')
       throw new NotFoundException(this.i18n.commonTranslate('payment_not_found'));
-    for (const a of p.allocations ?? []) {
+    const allocIds = (p.allocations ?? []).filter(a => !a.isDeleted).map(a => a.id);
+    if (allocIds.length) {
+      const [{ n }] = await this.repo.query(
+        `SELECT COUNT(*)::int AS n FROM commission_entries WHERE "allocationId" = ANY($1) AND "isDeleted" = false`,
+        [allocIds],
+      );
+      if (n > 0)
+        throw new BusinessException(this.i18n.commonTranslate('payment_commission_locked'));
+    }
+    for (const a of (p.allocations ?? []).filter(x => !x.isDeleted)) {
       const inv = (await this.invoices.findOne({ where: { id: a.invoiceId } }))!;
       const paidAmount = r2(Number(inv.paidAmount) - Number(a.amount));
       await this.invoices.update(inv.id, {
