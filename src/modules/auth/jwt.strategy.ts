@@ -54,13 +54,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     await this.userTokenRepo.update(checkToken.id, { updatedDate: new Date() });
 
+    const employee = (user.employee ?? user.__employee__) as { code: string; fullName: string } | undefined;
     return {
       id: user.id,
       isAdmin: user.isAdmin,
       username: user.username,
       employeeId: user.employeeId,
-      employeeCode: user.__employee__?.code || 'admin',
-      employeeName: user.__employee__?.fullName || 'admin',
+      employeeCode: employee?.code ?? null,
+      employeeName: employee?.fullName ?? user.username,
+      // Dùng làm người thao tác trong nhật ký
+      code: employee?.code ?? user.username,
+      name: employee?.fullName ?? user.username,
     };
   }
 }

@@ -13,7 +13,7 @@ Mã trong code (NV-xx, QT-xx) trỏ về đúng mục trong tài liệu phân t�
 | CRM-02 | Thiết kế CSDL | Chờ review |
 | CRM-03 | Setup: repo, CI, migration đầu | **Xong** |
 | CRM-04 | Tiềm năng & cơ hội | **Xong phần API lõi** |
-| CRM-05 | Báo giá & đơn hàng | Chưa làm |
+| CRM-05 | Báo giá & đơn hàng | **Xong** |
 | CRM-06 | Chăm sóc khách hàng (ticket, SLA) | Chưa làm |
 | CRM-07 | Dữ liệu cá nhân (đồng ý, yêu cầu của chủ thể dữ liệu) | Chưa làm |
 | CRM-08 | Kênh bán (sàn, POS, nhà phân phối) | Chưa làm |
@@ -74,6 +74,20 @@ src/
 | Liên hệ | `/customers/:id/contacts`, `/customers/contacts/:contactId` | Mỗi khách một liên hệ chính |
 | Tiềm năng | `/leads` | `assign`, `contacted`, `qualify`, `nurture` (phải có ngày), `disqualify` (phải có lý do), `convert` |
 | Cơ hội | `/opportunities` | `stage`, `close-date` (ghi lý do, đếm số lần lùi), `won`, `lost` (phải có lý do), `reopen`, `forecast` |
+
+## API CRM-05
+
+| Nhóm | Đường dẫn | Ghi chú |
+|---|---|---|
+| Hàng hóa, điều khoản | `/products`, `/payment-terms` | Danh mục; hàng hóa sau này đồng bộ từ Kho vận |
+| Ma trận duyệt | `GET/PUT /discount-approval-rules` | Mặc định ≤5% tự quyết, ≤10% trưởng nhóm, ≤15% GĐ kinh doanh, còn lại và dưới giá sàn: giám đốc |
+| Bảng giá | `/price-lists`, `/price-lists/lookup` | Nháp → duyệt; ưu tiên giá riêng khách → loại khách → chung; bậc số lượng; giá sàn |
+| Hạn mức nợ | `/customer-credits/:customerId` | Kế toán công nợ/giám đốc đặt; người phụ trách khách không tự đặt |
+| Báo giá | `/quotations` | `preview`, `submit`, `approve`, `return`, `recall`, `sent`, `accept`, `reject`, `extend`, `revise`, `order` |
+| Đơn hàng | `/sales-orders` | `confirm` (kiểm tra hạn mức → tạm giữ), `release-hold`, `delivery`, `close` |
+
+Vai trò tạo sẵn: `NHAN_VIEN_KD`, `TRUONG_NHOM`, `GD_KINH_DOANH`, `GIAM_DOC`, `KE_TOAN_CONG_NO`.
+Gán vai trò cho nhân viên ở màn Nhân sự của crm-admin. Tài khoản quản trị (`isAdmin`) làm được mọi bước.
 
 Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng tiềm năng, nên bấm hai lần không tạo hai khách.
 

@@ -42,7 +42,7 @@ export class ActionLogService {
       actionLog.actorName = item.actorName;
       actionLog.description = item.description;
       actionLog.actorCode = item.actorCode || '';
-      actionLog.createdBy = item.createdBy || item.actorCode || 'system';
+      actionLog.createdBy = item.createdBy || SYSTEM_USER_ID;
       actionLog.dataBefore = JSON.parse(item?.dataBefore || '{}');
       actionLog.dataAfter = JSON.parse(item?.dataAfter || '{}');
       lstInsert.push(actionLog);
