@@ -5,6 +5,9 @@ NestJS 11 · TypeORM · PostgreSQL 16 · Redis cache · JWT · nestjs-i18n (vi/e
 
 Mã trong code (NV-xx, QT-xx) trỏ về đúng mục trong tài liệu phân tích nghiệp vụ CRM.
 
+
+> Việc cần làm tay trước khi chạy thật: xem [VIEC_CAN_LAM_TAY.md](VIEC_CAN_LAM_TAY.md).
+
 ## Lộ trình
 
 | Mã | Hạng mục | Trạng thái |
