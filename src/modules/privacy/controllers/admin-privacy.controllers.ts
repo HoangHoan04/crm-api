@@ -13,6 +13,7 @@ import { PaginationDto, UserDto } from '~/dto';
 import {
   AddDncDto,
   AddMembersDto,
+  CampaignCostDto,
   CampaignFilterDto,
   CheckSendDto,
   ConsentFilterDto,
@@ -162,6 +163,19 @@ export class AdminCampaignController {
     @CurrentUser() user: UserDto,
   ) {
     return this.service.run(user, id);
+  }
+  @DefPut(':id/approve', { summary: 'Duyệt ngân sách' }) approve(
+    @Param('id') id: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.approve(user, id);
+  }
+  @DefPut(':id/cost', { summary: 'Ghi chi phí thực tế' }) cost(
+    @Param('id') id: string,
+    @Body() dto: CampaignCostDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.recordCost(user, id, dto.actualCost);
   }
   @DefPut(':id/complete') complete(@Param('id') id: string, @CurrentUser() user: UserDto) {
     return this.service.setStatus(user, id, 'completed');

@@ -36,6 +36,12 @@ export class CustomerCreditService {
    * Dư nợ dự kiến của các đơn đã xác nhận nhưng chưa xuất hóa đơn đủ.
    * CRM chưa nhận hóa đơn/thu tiền từ Kế toán nên tạm tính theo tổng tiền đơn; khi tích hợp sẽ trừ phần đã thu.
    */
+  /**
+   * Nợ dự kiến (QT-33) = phần chưa lập hóa đơn của đơn đang mở
+   *   + hóa đơn còn phải thu (kể cả đề nghị chưa lập số)
+   *   − tiền khách trả trước / tiền cọc chưa gắn hóa đơn.
+   * Ví dụ tài liệu: nợ 150tr + đơn 278.124.000 − cọc 83.437.200 = 344.686.800.
+   */
   async openExposure(customerId: string, excludeOrderId?: string): Promise<number> {
     const params: unknown[] = [customerId, EXPOSURE_STATUSES];
     let exclude = '';
@@ -43,19 +49,19 @@ export class CustomerCreditService {
       params.push(excludeOrderId);
       exclude = 'AND o.id <> $3';
     }
-    // Đơn đang mở tính đủ tổng tiền; đơn đã đóng phần còn lại chỉ tính phần đã giao.
     const [r] = await this.repo.manager.query(
-      `SELECT COALESCE(SUM(
-         CASE WHEN o.status = 'closed'
-              THEN (SELECT COALESCE(SUM((l."netAmount" + l."taxAmount") * LEAST(l."deliveredQty" / l.qty, 1)), 0)
-                    FROM sales_order_lines l WHERE l."salesOrderId" = o.id AND l."isDeleted" = false)
-              ELSE o."grandTotal" END), 0) AS sum
-       FROM sales_orders o
-       WHERE o."customerId" = $1 AND o."isDeleted" = false AND o."billingStatus" <> 'full'
-         AND (o.status = ANY($2) OR o.status = 'closed') ${exclude}`,
+      `SELECT
+         (SELECT COALESCE(SUM((l."netAmount" + l."taxAmount") *
+                   GREATEST(CASE WHEN o.status = 'closed' THEN l."deliveredQty" ELSE l.qty END - l."billedQty", 0) / NULLIF(l.qty, 0)), 0)
+            FROM sales_orders o JOIN sales_order_lines l ON l."salesOrderId" = o.id AND l."isDeleted" = false
+           WHERE o."customerId" = $1 AND o."isDeleted" = false AND (o.status = ANY($2) OR o.status = 'closed') ${exclude}) AS unbilled,
+         (SELECT COALESCE(SUM(i.total - i."paidAmount" - i."creditedAmount"), 0) FROM invoices i
+           WHERE i."customerId" = $1 AND i.kind = 'invoice' AND i.status IN ('requested','issued','partially_paid') AND i."isDeleted" = false) AS invoiced,
+         (SELECT COALESCE(SUM(p."unallocatedAmount"), 0) FROM payments p
+           WHERE p."customerId" = $1 AND p.status = 'posted' AND p."isDeleted" = false) AS prepaid`,
       params,
     );
-    return round2(Number(r?.sum ?? 0));
+    return round2(Number(r.unbilled) + Number(r.invoiced) - Number(r.prepaid));
   }
 
   async summary(customerId: string) {

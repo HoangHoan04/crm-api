@@ -11,6 +11,13 @@ export const DOC_PREFIX = {
   posShift: 'CA',
   posSale: 'BL',
   distributorOrder: 'DP',
+  contract: 'HDB',
+  invoice: 'HDN',
+  creditNote: 'HDG',
+  payment: 'PT',
+  refund: 'PC',
+  salesReturn: 'TH',
+  route: 'TU',
 } as const;
 
 export type DocType = keyof typeof DOC_PREFIX;

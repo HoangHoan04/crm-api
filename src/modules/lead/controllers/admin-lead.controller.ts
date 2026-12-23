@@ -30,11 +30,14 @@ export class AdminLeadController {
   create(@Body() dto: CreateLeadDto, @CurrentUser() user: UserDto) {
     return this.service.create(dto, user);
   }
-  @DefPost('pagination') pagination(@Body() body: PaginationDto<LeadFilterDto>) {
-    return this.service.pagination(body);
+  @DefPost('pagination') pagination(
+    @Body() body: PaginationDto<LeadFilterDto>,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.pagination(body, user);
   }
-  @DefGet(':id') findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.findOne(id, user);
   }
   @DefPatch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateLeadDto, @CurrentUser() user: UserDto) {

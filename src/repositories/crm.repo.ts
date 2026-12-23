@@ -1,4 +1,29 @@
 import {
+  ContractEntity,
+  InvoiceEntity,
+  InvoiceLineEntity,
+  PaymentEntity,
+  PaymentAllocationEntity,
+  SalesReturnEntity,
+  SalesReturnLineEntity,
+  CollectionNoteEntity,
+  SalesTeamEntity,
+  SalesTeamMemberEntity,
+  SalesTargetEntity,
+  CommissionPolicyEntity,
+  OrderCommissionSplitEntity,
+  CommissionPeriodEntity,
+  CommissionEntryEntity,
+  ForecastSnapshotEntity,
+  ActivityEntity,
+  RouteEntity,
+  RouteStopEntity,
+  VisitEntity,
+  UploadedFileEntity,
+  RfmRunEntity,
+  CustomerRfmEntity,
+  LoyaltyProgramEntity,
+  LoyaltyLedgerEntity,
   PosProfileEntity,
   PosShiftEntity,
   PosShiftPaymentEntity,
@@ -206,3 +231,78 @@ export class DistributorOrderLineRepo extends PrimaryRepo<DistributorOrderLineEn
 
 @CustomRepository(DistributorStockMoveEntity)
 export class DistributorStockMoveRepo extends PrimaryRepo<DistributorStockMoveEntity> {}
+
+@CustomRepository(ContractEntity)
+export class ContractRepo extends PrimaryRepo<ContractEntity> {}
+
+@CustomRepository(InvoiceEntity)
+export class InvoiceRepo extends PrimaryRepo<InvoiceEntity> {}
+
+@CustomRepository(InvoiceLineEntity)
+export class InvoiceLineRepo extends PrimaryRepo<InvoiceLineEntity> {}
+
+@CustomRepository(PaymentEntity)
+export class PaymentRepo extends PrimaryRepo<PaymentEntity> {}
+
+@CustomRepository(PaymentAllocationEntity)
+export class PaymentAllocationRepo extends PrimaryRepo<PaymentAllocationEntity> {}
+
+@CustomRepository(SalesReturnEntity)
+export class SalesReturnRepo extends PrimaryRepo<SalesReturnEntity> {}
+
+@CustomRepository(SalesReturnLineEntity)
+export class SalesReturnLineRepo extends PrimaryRepo<SalesReturnLineEntity> {}
+
+@CustomRepository(CollectionNoteEntity)
+export class CollectionNoteRepo extends PrimaryRepo<CollectionNoteEntity> {}
+
+@CustomRepository(SalesTeamEntity)
+export class SalesTeamRepo extends PrimaryRepo<SalesTeamEntity> {}
+
+@CustomRepository(SalesTeamMemberEntity)
+export class SalesTeamMemberRepo extends PrimaryRepo<SalesTeamMemberEntity> {}
+
+@CustomRepository(SalesTargetEntity)
+export class SalesTargetRepo extends PrimaryRepo<SalesTargetEntity> {}
+
+@CustomRepository(CommissionPolicyEntity)
+export class CommissionPolicyRepo extends PrimaryRepo<CommissionPolicyEntity> {}
+
+@CustomRepository(OrderCommissionSplitEntity)
+export class OrderCommissionSplitRepo extends PrimaryRepo<OrderCommissionSplitEntity> {}
+
+@CustomRepository(CommissionPeriodEntity)
+export class CommissionPeriodRepo extends PrimaryRepo<CommissionPeriodEntity> {}
+
+@CustomRepository(CommissionEntryEntity)
+export class CommissionEntryRepo extends PrimaryRepo<CommissionEntryEntity> {}
+
+@CustomRepository(ForecastSnapshotEntity)
+export class ForecastSnapshotRepo extends PrimaryRepo<ForecastSnapshotEntity> {}
+
+@CustomRepository(ActivityEntity)
+export class ActivityRepo extends PrimaryRepo<ActivityEntity> {}
+
+@CustomRepository(RouteEntity)
+export class RouteRepo extends PrimaryRepo<RouteEntity> {}
+
+@CustomRepository(RouteStopEntity)
+export class RouteStopRepo extends PrimaryRepo<RouteStopEntity> {}
+
+@CustomRepository(VisitEntity)
+export class VisitRepo extends PrimaryRepo<VisitEntity> {}
+
+@CustomRepository(UploadedFileEntity)
+export class UploadedFileRepo extends PrimaryRepo<UploadedFileEntity> {}
+
+@CustomRepository(RfmRunEntity)
+export class RfmRunRepo extends PrimaryRepo<RfmRunEntity> {}
+
+@CustomRepository(CustomerRfmEntity)
+export class CustomerRfmRepo extends PrimaryRepo<CustomerRfmEntity> {}
+
+@CustomRepository(LoyaltyProgramEntity)
+export class LoyaltyProgramRepo extends PrimaryRepo<LoyaltyProgramEntity> {}
+
+@CustomRepository(LoyaltyLedgerEntity)
+export class LoyaltyLedgerRepo extends PrimaryRepo<LoyaltyLedgerEntity> {}

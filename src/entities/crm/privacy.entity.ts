@@ -118,6 +118,16 @@ export class CampaignEntity extends PrimaryBaseEntity {
   @ApiPropertyOptional() @Column({ type: 'date', nullable: true }) endDate?: string;
   @ApiProperty() @Column({ type: 'numeric', precision: 18, scale: 2, default: 0 }) budget: number;
   @ApiProperty() @Column({ type: 'uuid' }) ownerEmployeeId: string;
+  @ApiPropertyOptional({ description: 'Mục tiêu chiến dịch (NV-01)' })
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  objective?: string;
+  @ApiProperty({ description: 'Chi phí thực tế' })
+  @Column({ type: 'numeric', precision: 18, scale: 2, default: 0 })
+  actualCost: number;
+  @ApiPropertyOptional()
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  approvedByName?: string;
+  @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) approvedAt?: Date;
   @ManyToOne(() => EmployeeEntity)
   @JoinColumn({ name: 'ownerEmployeeId' })
   ownerEmployee?: EmployeeEntity;

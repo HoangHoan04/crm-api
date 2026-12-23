@@ -31,8 +31,11 @@ export class AdminCustomerController {
     return this.service.create(dto, user);
   }
 
-  @DefPost('pagination') pagination(@Body() body: PaginationDto<CustomerFilterDto>) {
-    return this.service.pagination(body);
+  @DefPost('pagination') pagination(
+    @Body() body: PaginationDto<CustomerFilterDto>,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.pagination(body, user);
   }
 
   @DefPost('check-duplicate', { summary: 'Kiểm tra trùng theo điện thoại, email, mã số thuế' })
@@ -44,8 +47,8 @@ export class AdminCustomerController {
     return this.service.selectBox(keyword);
   }
 
-  @DefGet(':id') findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.findOne(id, user);
   }
 
   @DefPatch(':id')

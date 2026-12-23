@@ -1,3 +1,4 @@
+import { inScope, scopeOf } from '~/common/helpers/scope.helper';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Between, In } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
@@ -371,7 +372,7 @@ export class OpportunityService {
     return { message: this.i18n.commonTranslate('delete_success') };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, user?: UserDto) {
     const opp = await this.repo.findOne({
       where: { id, isDeleted: false },
       relations: {
@@ -383,6 +384,8 @@ export class OpportunityService {
       },
     });
     if (!opp) throw new NotFoundException(this.i18n.commonTranslate('opportunity_not_found'));
+    if (user && !(await inScope(this.repo.manager, user, (opp as any).ownerEmployeeId)))
+      throw new NotFoundException();
     const stageLogs = await this.stageLogRepo.find({
       where: { opportunityId: id, isDeleted: false },
       order: { changedAt: 'ASC' },
@@ -393,7 +396,7 @@ export class OpportunityService {
     };
   }
 
-  async pagination(body: PaginationDto<OpportunityFilterDto>) {
+  async pagination(body: PaginationDto<OpportunityFilterDto>, user?: UserDto) {
     const { skip = 0, take = 20, where = {} as OpportunityFilterDto } = body;
     const base: any = { isDeleted: false };
     for (const f of ['customerId', 'salesStageId', 'ownerEmployeeId', 'status'])
@@ -406,8 +409,11 @@ export class OpportunityService {
           { ...base, code: UnaccentILike(`%${where.keyword}%`) },
         ]
       : base;
+    const scope = user ? await scopeOf(this.repo.manager, user) : null;
+    const scoped = (x: any) =>
+      scope && !scope.all ? { ...x, ownerEmployeeId: In(scope.employeeIds) } : x;
     const [rows, total] = await this.repo.findAndCount({
-      where: w,
+      where: Array.isArray(w) ? w.map(scoped) : scoped(w),
       skip,
       take,
       order: { expectedCloseDate: 'ASC' },

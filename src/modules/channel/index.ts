@@ -1,3 +1,4 @@
+import { EngagementModule } from '../engagement';
 import { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ChildModule } from '~/common/core/decorator';
 import {
@@ -59,6 +60,7 @@ const services = [PosProfileService, PosService, MarketplaceService, Distributor
     NumberSeriesModule,
     CustomerModule,
     SalesModule,
+    EngagementModule,
   ],
   exports: services,
 })

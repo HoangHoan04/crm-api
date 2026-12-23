@@ -59,7 +59,7 @@ export class AdminProductController {
   @DefGet('select-box') selectBox() {
     return this.service.selectBox();
   }
-  @DefGet(':id') findOne(@Param('id') id: string) {
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
     return this.service.findOne(id);
   }
   @DefPatch(':id') update(
@@ -96,7 +96,7 @@ export class AdminPaymentTermController {
   @DefGet('select-box') selectBox() {
     return this.service.selectBox();
   }
-  @DefGet(':id') findOne(@Param('id') id: string) {
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
     return this.service.findOne(id);
   }
   @DefPatch(':id') update(
@@ -152,7 +152,7 @@ export class AdminPriceListController {
   ) {
     return this.service.resolvePrices(dto.customerId, dto.productIds, dto.date || today());
   }
-  @DefGet(':id') findOne(@Param('id') id: string) {
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
     return this.service.findOne(id);
   }
   @DefPatch(':id', { summary: 'Sửa bảng giá (quay về nháp)' })
@@ -211,8 +211,8 @@ export class AdminQuotationController {
   ) {
     return this.service.pagination(body, user);
   }
-  @DefGet(':id') findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.findOne(id, user);
   }
   @DefPatch(':id') update(
     @Param('id') id: string,
@@ -295,11 +295,14 @@ export class AdminSalesOrderController {
   ) {
     return this.service.create(user, dto);
   }
-  @DefPost('pagination') pagination(@Body() body: PaginationDto<OrderFilterDto>) {
-    return this.service.pagination(body);
+  @DefPost('pagination') pagination(
+    @Body() body: PaginationDto<OrderFilterDto>,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.pagination(body, user);
   }
-  @DefGet(':id') findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.findOne(id, user);
   }
   @DefPatch(':id') update(
     @Param('id') id: string,

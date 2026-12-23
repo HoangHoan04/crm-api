@@ -38,6 +38,18 @@ export class SalesOrderEntity extends PrimaryBaseEntity {
   shipToAddress?: string;
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) paymentTermId?: string;
   @ApiProperty() @Column({ type: 'varchar', length: 20, default: 'draft' }) status: string;
+  @ApiPropertyOptional({ description: 'Hợp đồng (NV-06)' })
+  @Column({ type: 'uuid', nullable: true })
+  contractId?: string;
+  @ApiPropertyOptional({ description: 'Mã chiến dịch đi theo từ tiềm năng (QT-11)' })
+  @Column({ type: 'uuid', nullable: true })
+  campaignId?: string;
+  @ApiPropertyOptional({ description: 'Chính sách hoa hồng tại ngày xác nhận (QT-55)' })
+  @Column({ type: 'uuid', nullable: true })
+  commissionPolicyId?: string;
+  @ApiPropertyOptional()
+  @Column({ type: 'numeric', precision: 7, scale: 4, nullable: true })
+  commissionRate?: number;
   @ApiPropertyOptional()
   @Column({ type: 'varchar', length: 20, nullable: true })
   holdReason?: string;

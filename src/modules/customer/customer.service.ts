@@ -1,3 +1,4 @@
+import { inScope, scopeOf } from '~/common/helpers/scope.helper';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { In, Not } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
@@ -253,12 +254,14 @@ export class CustomerService {
     return { message: this.i18n.commonTranslate('delete_success') };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, user?: UserDto) {
     const item = await this.repo.findOne({
       where: { id, isDeleted: false },
       relations: { customerGroup: true, territory: true, leadSource: true, ownerEmployee: true },
     });
     if (!item) throw new NotFoundException(this.i18n.commonTranslate('customer_not_found'));
+    if (user && !(await inScope(this.repo.manager, user, (item as any).ownerEmployeeId)))
+      throw new NotFoundException();
     const contacts = await this.contactRepo.find({
       where: { customerId: id, isDeleted: false },
       order: { isPrimary: 'DESC', fullName: 'ASC' },
@@ -266,7 +269,7 @@ export class CustomerService {
     return { message: this.i18n.commonTranslate('find_success'), data: { ...item, contacts } };
   }
 
-  async pagination(body: PaginationDto<CustomerFilterDto>) {
+  async pagination(body: PaginationDto<CustomerFilterDto>, user?: UserDto) {
     const { skip = 0, take = 20, where = {} as CustomerFilterDto } = body;
     const w: any = { isDeleted: false };
     if (where.code) w.code = UnaccentILike(`%${where.code}%`);
@@ -283,8 +286,11 @@ export class CustomerService {
       if (where[f]) w[f] = where[f];
     }
     if ([true, false].includes(where.isActive)) w.isActive = where.isActive;
+    const scope = user ? await scopeOf(this.repo.manager, user) : null;
+    const scoped = (x: any) =>
+      scope && !scope.all ? { ...x, ownerEmployeeId: In(scope.employeeIds) } : x;
     const [data, total] = await this.repo.findAndCount({
-      where: w,
+      where: Array.isArray(w) ? w.map(scoped) : scoped(w),
       skip,
       take,
       order: { createdDate: 'DESC' },

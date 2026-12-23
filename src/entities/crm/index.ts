@@ -13,3 +13,6 @@ export * from './sales-order.entity';
 export * from './support.entity';
 export * from './privacy.entity';
 export * from './channel.entity';
+export * from './finance.entity';
+export * from './performance.entity';
+export * from './engagement.entity';

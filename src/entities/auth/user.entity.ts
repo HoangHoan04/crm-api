@@ -73,6 +73,9 @@ export class UserEntity extends PrimaryBaseEntity {
   @Column({ type: 'varchar', length: 255, nullable: true })
   deviceModel?: string;
 
+  @Column({ type: 'boolean', default: false })
+  mustChangePassword: boolean;
+
   @ManyToOne(() => EmployeeEntity, { nullable: true })
   @JoinColumn({ name: 'employeeId' })
   employee?: EmployeeEntity;

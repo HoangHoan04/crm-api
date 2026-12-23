@@ -1,3 +1,5 @@
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { UPLOAD_DIR, UPLOAD_PUBLIC_PATH } from './modules/engagement/services/file.service';
 import { ClassSerializerInterceptor, INestApplication } from '@nestjs/common';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
@@ -80,11 +82,13 @@ const configSwagger = (app: INestApplication) => {
 
 const bootstrap = async () => {
   initializeTransactionalContext();
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     cors: { origin: '*' },
   });
   const port = process.env.PORT || 3000;
   app.setGlobalPrefix(GLOBAL_PREFIX.API, { exclude: getExcludePrefixRoutes() });
+  // Tệp tải lên (ảnh viếng thăm…); khi dùng kho tệp ngoài thì bỏ dòng này.
+  app.useStaticAssets(UPLOAD_DIR, { prefix: UPLOAD_PUBLIC_PATH, maxAge: '7d' });
   app.useGlobalPipes(
     new ValidatePipe({
       whitelist: false,

@@ -110,6 +110,11 @@ export class CreatePosSaleDto {
   @IsOptional()
   @IsDateString()
   soldAt?: string;
+  @ApiPropertyOptional({ description: 'Số điểm đổi thành giảm giá (QT-52)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  redeemPoints?: number;
 }
 
 export class QuoteDto {
@@ -119,6 +124,8 @@ export class QuoteDto {
   @Type(() => PosLineDto)
   lines: PosLineDto[];
   @ApiPropertyOptional() @IsOptional() @IsUUID() customerId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() customerPhone?: string;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) redeemPoints?: number;
 }
 
 export class ReturnLineDto {

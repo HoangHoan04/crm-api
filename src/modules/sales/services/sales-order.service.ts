@@ -1,3 +1,6 @@
+import { InvoiceService } from '../../finance/services/invoice.service';
+import { CommissionService } from '../../performance/services/commission.service';
+import { applyScope, inScope, scopeOf } from '~/common/helpers/scope.helper';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { In } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
@@ -47,10 +50,20 @@ export class SalesOrderService {
     private readonly numberSeries: NumberSeriesService,
     private readonly i18n: I18nCustomService,
     private readonly log: SalesLogService,
+    private readonly invoices: InvoiceService,
+    private readonly commissions: CommissionService,
   ) {}
 
   private err(key: string): never {
     throw new BusinessException(this.i18n.commonTranslate(key));
+  }
+
+  /** QT-11: mã chiến dịch đi theo từ tiềm năng → cơ hội → đơn hàng. */
+  private async campaignOf(opportunityId: string): Promise<string | null> {
+    const [r] = await this.repo.query(`SELECT "campaignId" FROM opportunities WHERE id = $1`, [
+      opportunityId,
+    ]);
+    return r?.campaignId ?? null;
   }
 
   /** CRM-08: giao cho nhà phân phối thì ghi nhập (sell-in) vào sổ tồn của họ. */
@@ -191,6 +204,8 @@ export class SalesOrderService {
       customerId: dto.customerId,
       contactId: dto.contactId ?? null,
       opportunityId: dto.opportunityId ?? null,
+      campaignId: dto.opportunityId ? await this.campaignOf(dto.opportunityId) : null,
+      contractId: dto.contractId ?? null,
       ownerEmployeeId: user.employeeId || customer.ownerEmployeeId,
       orderDate,
       expectedDeliveryDate: dto.expectedDeliveryDate ?? null,
@@ -257,6 +272,7 @@ export class SalesOrderService {
       contactId: q.contactId ?? null,
       quotationId,
       opportunityId: q.opportunityId ?? null,
+      campaignId: q.opportunityId ? await this.campaignOf(q.opportunityId) : null,
       ownerEmployeeId: q.ownerEmployeeId,
       orderDate: today(),
       expectedDeliveryDate: dto.expectedDeliveryDate ?? null,
@@ -397,16 +413,28 @@ export class SalesOrderService {
       exposure,
       Number(o.grandTotal),
     );
-    const hold = result.outcome === 'hold';
+    // QT-33: có nợ quá hạn lâu hơn mức cho phép (mặc định 30 ngày) thì cũng tạm giữ, trừ khách "cho phép".
+    const overdueDays = await this.invoices.maxOverdueDays(o.customerId);
+    const overdueLimit = Number(process.env.CREDIT_OVERDUE_HOLD_DAYS || 30);
+    const overdueHold = overdueDays > overdueLimit && credit?.controlLevel !== 'allow';
+    const hold = result.outcome === 'hold' || overdueHold;
     await this.repo.update(id, {
       status: hold ? 'on_hold' : 'confirmed',
-      holdReason: hold ? 'credit_limit' : null,
+      holdReason: hold ? (result.outcome === 'hold' ? 'credit_limit' : 'overdue') : null,
       holdNote: hold
-        ? `Nợ dự kiến ${result.exposure.toLocaleString('vi-VN')} vượt hạn mức ${result.limit?.toLocaleString('vi-VN')}`
+        ? result.outcome === 'hold'
+          ? `Nợ dự kiến ${result.exposure.toLocaleString('vi-VN')} vượt hạn mức ${result.limit?.toLocaleString('vi-VN')}`
+          : `Khách có nợ quá hạn ${overdueDays} ngày (mức cho phép ${overdueLimit} ngày)`
         : null,
       confirmedAt: hold ? null : new Date(),
       updatedBy: user.id,
     });
+    if (!hold)
+      await this.commissions.onOrderConfirmed(
+        user.id,
+        o,
+        new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()),
+      );
     if (!hold && o.opportunityId)
       await this.winOpportunity(user, o.opportunityId, Number(o.netAmount));
     await this.log.approval(user, DOC, id, 'submit', 0, hold ? 'Vượt hạn mức nợ' : undefined);
@@ -422,7 +450,9 @@ export class SalesOrderService {
     return {
       message: this.i18n.commonTranslate(
         hold
-          ? 'order_on_hold_credit'
+          ? overdueHold && result.outcome !== 'hold'
+            ? 'order_on_hold_overdue'
+            : 'order_on_hold_credit'
           : result.outcome === 'warn'
             ? 'order_confirmed_credit_warn'
             : 'order_confirmed',
@@ -446,6 +476,11 @@ export class SalesOrderService {
       confirmedAt: new Date(),
       updatedBy: user.id,
     });
+    await this.commissions.onOrderConfirmed(
+      user.id,
+      o,
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()),
+    );
     if (o.opportunityId) await this.winOpportunity(user, o.opportunityId, Number(o.netAmount));
     await this.log.approval(user, DOC, id, 'release', 0, comment);
     await this.log.action(
@@ -486,6 +521,8 @@ export class SalesOrderService {
     );
     const status = deliveryStatus === 'full' ? 'completed' : 'in_progress';
     await this.repo.update(id, { deliveryStatus, status, updatedBy: user.id });
+    // CRM-09: đã giao là căn cứ lập hóa đơn → sinh đề nghị xuất hóa đơn cho phần vừa giao.
+    await this.invoices.requestFromOrder(user, id);
     await this.recordDistributorSellIn(
       user,
       o,
@@ -542,7 +579,7 @@ export class SalesOrderService {
     return { message: this.i18n.commonTranslate('delete_success') };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, user?: UserDto) {
     const o = await this.repo.findOne({
       where: { id, isDeleted: false },
       relations: {
@@ -554,6 +591,8 @@ export class SalesOrderService {
       },
     });
     if (!o) throw new NotFoundException(this.i18n.commonTranslate('order_not_found'));
+    if (user && !(await inScope(this.repo.manager, user, (o as any).ownerEmployeeId)))
+      throw new NotFoundException();
     const [lines, approvals, credit] = await Promise.all([
       this.lineRepo.find({
         where: { salesOrderId: id, isDeleted: false },
@@ -569,13 +608,14 @@ export class SalesOrderService {
     };
   }
 
-  async pagination(body: PaginationDto<OrderFilterDto>) {
+  async pagination(body: PaginationDto<OrderFilterDto>, user?: UserDto) {
     const { skip = 0, take = 20, where = {} as OrderFilterDto } = body;
     const qb = this.repo
       .createQueryBuilder('o')
       .leftJoinAndSelect('o.customer', 'c')
       .leftJoinAndSelect('o.ownerEmployee', 'e')
       .where('o."isDeleted" = false');
+    if (user) await applyScope(qb, this.repo.manager, user, 'o."ownerEmployeeId"');
     if (where.status) qb.andWhere('o.status = :status', { status: where.status });
     if (where.deliveryStatus) qb.andWhere('o."deliveryStatus" = :ds', { ds: where.deliveryStatus });
     if (where.customerId) qb.andWhere('o."customerId" = :cid', { cid: where.customerId });

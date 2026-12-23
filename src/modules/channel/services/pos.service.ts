@@ -1,3 +1,5 @@
+import { normalizePhone } from '~/common/helpers/phone.helper';
+import { LoyaltyService } from '../../engagement/services/loyalty.service';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { In } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
@@ -5,7 +7,7 @@ import { DefTransaction } from '~/common/core/decorator';
 import { BaseEnum } from '~/common/enums';
 import { BusinessException } from '~/common/systems/exceptions';
 import { PaginationDto, UserDto } from '~/dto';
-import { PosProfileEntity, PosSaleEntity, ProductEntity } from '~/entities';
+import { CustomerEntity, PosProfileEntity, PosSaleEntity, ProductEntity } from '~/entities';
 import {
   PosCashMoveRepo,
   PosProfileRepo,
@@ -90,6 +92,7 @@ export class PosService {
     private readonly sales: PosSaleRepo,
     private readonly saleLines: PosSaleLineRepo,
     private readonly prices: PriceListService,
+    private readonly loyalty: LoyaltyService,
     private readonly numberSeries: NumberSeriesService,
     private readonly actionLog: ActionLogService,
     private readonly i18n: I18nCustomService,
@@ -347,14 +350,26 @@ export class PosService {
   private async price(
     user: UserDto,
     profile: PosProfileEntity,
-    dto: { lines: CreatePosSaleDto['lines']; customerId?: string },
+    dto: {
+      lines: CreatePosSaleDto['lines'];
+      customerId?: string;
+      customerPhone?: string;
+      redeemPoints?: number;
+    },
   ) {
     if (
       dto.lines.some(l => (l.discountAmount ?? 0) > 0) &&
       !(await isStoreManager(this.shifts.manager, user))
     )
       this.err('pos_discount_manager_only');
-    const customerId = dto.customerId ?? profile.walkInCustomerId;
+    // Khách đưa số điện thoại tích điểm: tìm khách theo số đã chuẩn hóa.
+    let customerId = dto.customerId ?? profile.walkInCustomerId;
+    if (!dto.customerId && dto.customerPhone) {
+      const found = await this.sales.manager.findOne(CustomerEntity, {
+        where: { phoneNormalized: normalizePhone(dto.customerPhone) ?? '-', isDeleted: false },
+      });
+      if (found) customerId = found.id;
+    }
     const qty: Record<string, number> = {};
     for (const l of dto.lines) qty[l.productId] = (qty[l.productId] ?? 0) + l.qty;
     const resolved = await this.prices.resolvePrices(customerId, Object.keys(qty), vnDate(), qty);
@@ -381,15 +396,44 @@ export class PosService {
         ...c,
       };
     });
+    // Đổi điểm là giảm giá (QT-52): chia vào các dòng theo tỷ lệ tiền hàng, giảm cả thuế.
+    let redeemValue = 0;
+    if (dto.redeemPoints && dto.redeemPoints > 0) {
+      if (customerId === profile.walkInCustomerId) this.err('loyalty_need_customer');
+      const bal = await this.loyalty.balance(customerId);
+      if (bal.points < dto.redeemPoints) this.err('loyalty_not_enough_points');
+      const sumNet = lines.reduce((a, l) => a + l.net, 0);
+      redeemValue = Math.min(dto.redeemPoints * bal.pointValue, sumNet);
+      let left = redeemValue;
+      lines.forEach((l, i) => {
+        const extra = i === lines.length - 1 ? left : Math.round((redeemValue * l.net) / sumNet);
+        left -= extra;
+        const c = posLine({
+          qty: l.qty,
+          unitPrice: l.unitPrice,
+          discountAmount: (l.discountAmount ?? 0) + extra,
+          vatRate: l.vatRate,
+        });
+        Object.assign(l, { discountAmount: (l.discountAmount ?? 0) + extra, ...c });
+      });
+    }
     const subtotal = r2(lines.reduce((a, l) => a + l.gross, 0));
     const discountAmount = r2(lines.reduce((a, l) => a + (l.discountAmount ?? 0), 0));
     const vatAmount = r2(lines.reduce((a, l) => a + l.vatAmount, 0));
     const grandTotal = r2(lines.reduce((a, l) => a + l.lineTotal, 0));
-    return { customerId, lines, subtotal, discountAmount, vatAmount, grandTotal };
+    return { customerId, lines, subtotal, discountAmount, vatAmount, grandTotal, redeemValue };
   }
 
   /** Xem trước tiền của giỏ hàng, không lưu. */
-  async quote(user: UserDto, dto: { lines: CreatePosSaleDto['lines']; customerId?: string }) {
+  async quote(
+    user: UserDto,
+    dto: {
+      lines: CreatePosSaleDto['lines'];
+      customerId?: string;
+      customerPhone?: string;
+      redeemPoints?: number;
+    },
+  ) {
     const s = await this.myOpenShift(user);
     const r = await this.price(user, s.posProfile!, dto);
     return {
@@ -422,11 +466,8 @@ export class PosService {
     }
     const s = await this.myOpenShift(user);
     const profile = s.posProfile!;
-    const { customerId, lines, subtotal, discountAmount, vatAmount, grandTotal } = await this.price(
-      user,
-      profile,
-      dto,
-    );
+    const { customerId, lines, subtotal, discountAmount, vatAmount, grandTotal, redeemValue } =
+      await this.price(user, profile, dto);
     const pay = settlePayments(grandTotal, dto.payments);
     if (!pay.ok)
       this.err(pay.reason === 'underpaid' ? 'pos_underpaid' : 'pos_noncash_over', {
@@ -466,11 +507,28 @@ export class PosService {
         lineTotal: l.lineTotal,
         createdBy: user.id,
       } as any);
-    if (discountAmount)
-      await this.log(user, id, 'PosSaleEntity', `Giảm giá tay ${discountAmount} trên ${code}`);
+    if (dto.redeemPoints && redeemValue > 0)
+      await this.loyalty.redeem(customerId, dto.redeemPoints, 'pos_sale', id);
+    const earned =
+      customerId !== profile.walkInCustomerId
+        ? await this.loyalty.earn(
+            customerId,
+            r2(subtotal - discountAmount),
+            'pos_sale',
+            id,
+            `Hóa đơn ${code}`,
+          )
+        : 0;
+    if (discountAmount - redeemValue > 0)
+      await this.log(
+        user,
+        id,
+        'PosSaleEntity',
+        `Giảm giá tay ${discountAmount - redeemValue} trên ${code}`,
+      );
     return {
       message: this.i18n.commonTranslate('pos_sale_done'),
-      data: { id, code, grandTotal, change: pay.change },
+      data: { id, code, grandTotal, change: pay.change, pointsEarned: earned, redeemValue },
     };
   }
 
@@ -554,6 +612,13 @@ export class PosService {
       } as any);
       await this.saleLines.update(o.l.id, { returnedQty: r2(Number(o.l.returnedQty) + o.qty) });
     }
+    await this.loyalty.reverse(
+      orig.customerId,
+      r2(total - vat),
+      'pos_return',
+      rid,
+      `Trả hàng ${code}`,
+    );
     await this.log(user, rid, 'PosSaleEntity', `Trả hàng ${code} theo ${orig.code}: ${dto.reason}`);
     return {
       message: this.i18n.commonTranslate('pos_return_done'),

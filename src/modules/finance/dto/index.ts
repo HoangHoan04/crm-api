@@ -1,0 +1,142 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+
+export class SaveContractDto {
+  @ApiProperty() @IsUUID() customerId: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() quotationId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() opportunityId?: string;
+  @ApiProperty({ enum: ['single', 'framework'] })
+  @IsIn(['single', 'framework'])
+  contractType: string;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(255) title: string;
+  @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) contractValue?: number;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() startDate?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() endDate?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() paymentTermId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() note?: string;
+}
+export class SignContractDto {
+  @ApiProperty() @IsDateString() signedDate: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) contractNo?: string;
+}
+export class ContractFilterDto {
+  @ApiPropertyOptional() customerId?: string;
+  @ApiPropertyOptional() status?: string;
+  @ApiPropertyOptional() expiringDays?: number;
+  @ApiPropertyOptional() keyword?: string;
+}
+
+export class IssueInvoiceDto {
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(50) invoiceNo: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20) invoiceSymbol?: string;
+  @ApiProperty() @IsDateString() invoiceDate: string;
+}
+export class InvoiceFilterDto {
+  @ApiPropertyOptional() customerId?: string;
+  @ApiPropertyOptional() salesOrderId?: string;
+  @ApiPropertyOptional() status?: string;
+  @ApiPropertyOptional() kind?: string;
+  @ApiPropertyOptional() openOnly?: boolean;
+  @ApiPropertyOptional() overdue?: boolean;
+  @ApiPropertyOptional() keyword?: string;
+}
+
+export class AllocationInputDto {
+  @ApiProperty() @IsUUID() invoiceId: string;
+  @ApiProperty() @IsNumber() @Min(0.01) amount: number;
+}
+export class CreatePaymentDto {
+  @ApiProperty() @IsUUID() customerId: string;
+  @ApiProperty() @IsNumber() @Min(1) amount: number;
+  @ApiProperty() @IsDateString() receivedDate: string;
+  @ApiProperty({ enum: ['cash', 'transfer', 'card'] })
+  @IsIn(['cash', 'transfer', 'card'])
+  method: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) reference?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) note?: string;
+  @ApiPropertyOptional({ description: 'Tiền cọc cho đơn này' })
+  @IsOptional()
+  @IsUUID()
+  salesOrderId?: string;
+  @ApiPropertyOptional({ type: [AllocationInputDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AllocationInputDto)
+  allocations?: AllocationInputDto[];
+  @ApiPropertyOptional({
+    default: true,
+    description: 'Phần còn lại tự gắn vào hóa đơn đến hạn sớm nhất',
+  })
+  @IsOptional()
+  @IsBoolean()
+  autoAllocate?: boolean;
+}
+export class AllocatePaymentDto {
+  @ApiPropertyOptional({ type: [AllocationInputDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AllocationInputDto)
+  allocations?: AllocationInputDto[];
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() autoAllocate?: boolean;
+}
+export class PaymentFilterDto {
+  @ApiPropertyOptional() customerId?: string;
+  @ApiPropertyOptional() kind?: string;
+  @ApiPropertyOptional() hasUnallocated?: boolean;
+  @ApiPropertyOptional() from?: string;
+  @ApiPropertyOptional() to?: string;
+}
+
+export class ReturnLineInputDto {
+  @ApiProperty() @IsUUID() salesOrderLineId: string;
+  @ApiProperty() @IsNumber() @Min(0.0001) qty: number;
+}
+export class CreateReturnDto {
+  @ApiProperty() @IsUUID() salesOrderId: string;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(500) reason: string;
+  @ApiProperty({ enum: ['exchange', 'offset_debt', 'refund'] })
+  @IsIn(['exchange', 'offset_debt', 'refund'])
+  resolution: string;
+  @ApiProperty({ type: [ReturnLineInputDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => ReturnLineInputDto)
+  lines: ReturnLineInputDto[];
+}
+export class ReturnFilterDto {
+  @ApiPropertyOptional() customerId?: string;
+  @ApiPropertyOptional() salesOrderId?: string;
+  @ApiPropertyOptional() status?: string;
+}
+
+export class CollectionNoteDto {
+  @ApiProperty() @IsUUID() customerId: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() invoiceId?: string;
+  @ApiProperty({ enum: ['call', 'meeting', 'reminder', 'escalate'] })
+  @IsIn(['call', 'meeting', 'reminder', 'escalate'])
+  noteType: string;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(1000) note: string;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() promiseDate?: string;
+  @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) promiseAmount?: number;
+}
+export class AgingQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsUUID() ownerEmployeeId?: string;
+}

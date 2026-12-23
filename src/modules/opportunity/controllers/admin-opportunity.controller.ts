@@ -32,15 +32,18 @@ export class AdminOpportunityController {
   create(@Body() dto: CreateOpportunityDto, @CurrentUser() user: UserDto) {
     return this.service.create(dto, user);
   }
-  @DefPost('pagination') pagination(@Body() body: PaginationDto<OpportunityFilterDto>) {
-    return this.service.pagination(body);
+  @DefPost('pagination') pagination(
+    @Body() body: PaginationDto<OpportunityFilterDto>,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.pagination(body, user);
   }
   @DefPost('forecast', { summary: 'Dự báo doanh số gia quyền theo tháng' })
   forecast(@Body() q: ForecastQueryDto) {
     return this.service.forecast(q);
   }
-  @DefGet(':id') findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.findOne(id, user);
   }
   @DefPatch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateOpportunityDto, @CurrentUser() user: UserDto) {

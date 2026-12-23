@@ -1,3 +1,4 @@
+import { getRoleCodes } from '~/common/helpers/role.helper';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { BusinessException } from '~/common/systems/exceptions';
 import { DefTransaction } from '~/common/core/decorator';
@@ -135,6 +136,7 @@ export class CampaignService {
         new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
     )
       this.err('campaign_ended');
+    if (Number(c.budget) > 0 && !c.approvedAt) this.err('campaign_not_approved');
     if (c.status === 'draft') await this.repo.update(id, { status: 'running', updatedBy: user.id });
     const pending = await this.members.find({
       where: { campaignId: id, status: 'pending', isDeleted: false },
@@ -168,6 +170,29 @@ export class CampaignService {
       }
     }
     return { message: this.i18n.commonTranslate('campaign_ran'), data: result };
+  }
+
+  /** Duyệt ngân sách và nội dung (NV-01); người lập không tự duyệt (QT-56). */
+  async approve(user: UserDto, id: string) {
+    const c = await this.getOrFail(id);
+    if (c.approvedAt) this.err('campaign_already_approved');
+    if (c.createdBy === user.id) this.err('self_approval_forbidden');
+    const roles = await getRoleCodes(this.repo.manager, user.id);
+    if (!user.isAdmin && !['GIAM_DOC', 'GD_KINH_DOANH'].some(r => roles.has(r)))
+      this.err('campaign_approver_only');
+    await this.repo.update(id, {
+      approvedAt: new Date(),
+      approvedByName: user.name,
+      updatedBy: user.id,
+    });
+    return { message: this.i18n.commonTranslate('update_success') };
+  }
+
+  /** Ghi chi phí thực tế để tính ROI và chi phí có một khách (QT-11). */
+  async recordCost(user: UserDto, id: string, actualCost: number) {
+    await this.getOrFail(id);
+    await this.repo.update(id, { actualCost, updatedBy: user.id });
+    return { message: this.i18n.commonTranslate('update_success') };
   }
 
   async setStatus(user: UserDto, id: string, status: 'completed' | 'cancelled') {

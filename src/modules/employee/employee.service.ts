@@ -227,7 +227,10 @@ export class EmployeeService {
     const newUser = new UserEntity();
     newUser.id = uuidv4();
     newUser.username = createDto.code;
-    newUser.password = '123456';
+    // Mật khẩu ban đầu ngẫu nhiên, chỉ trả về một lần; bắt đổi ở lần đăng nhập đầu.
+    const tempPassword = generateTempPassword();
+    newUser.password = tempPassword;
+    newUser.mustChangePassword = true;
     newUser.isActive = true;
     newUser.isAdmin = false;
     newUser.employeeId = employee.id;
@@ -271,7 +274,8 @@ export class EmployeeService {
 
     return {
       message: this.i18n.commonTranslate('create_success'),
-    };
+      data: { id: employee.id, username: createDto.code, tempPassword },
+    } as any;
   }
 
   @DefTransaction()
@@ -467,6 +471,8 @@ export class EmployeeService {
 
     const oldUserData = JSON.stringify({ ...employeeUser, password: '***' });
     employeeUser.password = changePasswordDto.newPassword;
+    // Quản trị đặt lại mật khẩu cho người khác thì người đó phải đổi lại khi đăng nhập.
+    employeeUser.mustChangePassword = employeeUser.id !== user.id;
     employeeUser.updatedBy = user.id;
     employeeUser.updatedDate = new Date();
     await this.userRepo.save(employeeUser);
@@ -491,4 +497,18 @@ export class EmployeeService {
   }
 
   async exportToExcel(filter?: PaginationDto<FilterEmployeeDto>) {}
+}
+
+/** 10 ký tự, có chữ hoa, chữ thường, số; bỏ các ký tự dễ nhầm (0/O, 1/l/I). */
+export function generateTempPassword(len = 10) {
+  const { randomInt } = require('crypto') as typeof import('crypto');
+  const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789'];
+  const all = sets.join('');
+  const out = sets.map(s => s[randomInt(s.length)]);
+  while (out.length < len) out.push(all[randomInt(all.length)]);
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out.join('');
 }

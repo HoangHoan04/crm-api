@@ -217,6 +217,7 @@ export class AuthAdminService {
       isAdmin: user.isAdmin,
       employeeId: user.employeeId ?? null,
       employeeCode: employee?.code ?? null,
+      mustChangePassword: !!user.mustChangePassword,
       gender: employee?.gender,
       avatar: employee?.avatar?.[0]?.fileUrl || employee?.__avatar__?.[0]?.fileUrl || '',
       fullName: employee?.fullName || user.username,
@@ -294,6 +295,7 @@ export class AuthAdminService {
     }
 
     userEntity.password = newPassword;
+    userEntity.mustChangePassword = false;
     await this.repo.save(userEntity);
 
     return { message: this.i18n.authTranslate('passwordChanged') };

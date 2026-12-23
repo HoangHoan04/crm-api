@@ -159,6 +159,10 @@ export class OrderLineDto extends QuotationLineDto {
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) @Max(100) overDeliveryPercent?: number;
 }
 export class SaveOrderDto {
+  @ApiPropertyOptional({ description: 'Hợp đồng (NV-06)' })
+  @IsOptional()
+  @IsUUID()
+  contractId?: string;
   @ApiProperty() @IsUUID() customerId: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() contactId?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() opportunityId?: string;

@@ -16,6 +16,13 @@ import { CustomerGroupEntity, LeadSourceEntity, TerritoryEntity } from './catalo
 })
 @Index('ix_customers_phone_normalized', ['phoneNormalized'])
 export class CustomerEntity extends PrimaryBaseEntity {
+  @ApiPropertyOptional({ description: 'Vĩ độ điểm bán (đi tuyến)' })
+  @Column({ type: 'numeric', precision: 10, scale: 7, nullable: true })
+  latitude?: number;
+  @ApiPropertyOptional()
+  @Column({ type: 'numeric', precision: 10, scale: 7, nullable: true })
+  longitude?: number;
+
   @ApiProperty({ description: 'Mã khách hàng' })
   @Column({ type: 'varchar', length: 50 })
   code: string;

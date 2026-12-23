@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsString, Matches, MinLength } from 'class-validator';
 
 export class UpdatePasswordDto {
   @IsNotEmpty()
@@ -7,6 +7,8 @@ export class UpdatePasswordDto {
 
   @IsString()
   @IsNotEmpty()
+  @MinLength(8, { message: 'Mật khẩu mới tối thiểu 8 ký tự' })
+  @Matches(/^(?=.*[A-Za-z])(?=.*\d).+$/, { message: 'Mật khẩu mới phải có cả chữ và số' })
   newPassword: string;
 }
 

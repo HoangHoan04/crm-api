@@ -113,6 +113,11 @@ export class MessageFilterDto {
 
 export class SaveCampaignDto {
   @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(255) name: string;
+  @ApiPropertyOptional({ description: 'Mục tiêu (NV-01)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  objective?: string;
   @ApiProperty({ enum: CHANNELS }) @IsIn(CHANNELS as unknown as string[]) channel: string;
   @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(2000) messageBody: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() startDate?: string;
@@ -176,4 +181,8 @@ export class DsrFilterDto {
   @ApiPropertyOptional() overdue?: boolean;
   @ApiPropertyOptional() openOnly?: boolean;
   @ApiPropertyOptional() keyword?: string;
+}
+
+export class CampaignCostDto {
+  @ApiProperty({ description: 'Chi phí thực tế lũy kế' }) @IsNumber() @Min(0) actualCost: number;
 }

@@ -1,3 +1,11 @@
+import { EngagementModule } from '../engagement';
+import { ENGAGEMENT_CONTROLLERS } from '../engagement/controllers/admin-engagement.controllers';
+import { FinanceModule } from '../finance';
+import { FINANCE_CONTROLLERS } from '../finance/controllers/admin-finance.controllers';
+import { PerformanceModule } from '../performance';
+import { PERFORMANCE_CONTROLLERS } from '../performance/controllers/admin-performance.controllers';
+import { ReportModule } from '../report';
+import { REPORT_CONTROLLERS } from '../report/controllers/admin-report.controllers';
 import { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ChildModule } from '~/common/core/decorator';
 import { PermissionModule } from '~/common/guards';
@@ -59,6 +67,10 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     ...SUPPORT_CONTROLLERS,
     ...PRIVACY_CONTROLLERS,
     ...CHANNEL_CONTROLLERS,
+    ...FINANCE_CONTROLLERS,
+    ...PERFORMANCE_CONTROLLERS,
+    ...ENGAGEMENT_CONTROLLERS,
+    ...REPORT_CONTROLLERS,
   ],
   imports: [
     PermissionModule,
@@ -77,6 +89,10 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     SupportModule,
     PrivacyModule,
     ChannelModule,
+    FinanceModule,
+    PerformanceModule,
+    EngagementModule,
+    ReportModule,
   ],
   exports: [],
 })

@@ -1,3 +1,4 @@
+import { applyScope, inScope, scopeOf } from '~/common/helpers/scope.helper';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { In, LessThan } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
@@ -532,7 +533,7 @@ export class QuotationService {
     );
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, user?: UserDto) {
     await this.expireOverdue();
     const q = await this.repo.findOne({
       where: { id, isDeleted: false },
@@ -545,6 +546,8 @@ export class QuotationService {
       },
     });
     if (!q) throw new NotFoundException(this.i18n.commonTranslate('quotation_not_found'));
+    if (user && !(await inScope(this.repo.manager, user, (q as any).ownerEmployeeId)))
+      throw new NotFoundException();
     const [lines, approvals, revisions, rules] = await Promise.all([
       this.lineRepo.find({
         where: { quotationId: id, isDeleted: false },
@@ -587,6 +590,7 @@ export class QuotationService {
       .leftJoinAndSelect('q.customer', 'c')
       .leftJoinAndSelect('q.ownerEmployee', 'e')
       .where('q."isDeleted" = false');
+    if (user) await applyScope(qb, this.repo.manager, user, 'q."ownerEmployeeId"');
     if (where.latestOnly !== false) {
       qb.andWhere(
         `q.revision = (SELECT MAX(q2.revision) FROM quotations q2 WHERE q2.code = q.code AND q2."isDeleted" = false)`,

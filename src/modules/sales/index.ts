@@ -1,3 +1,5 @@
+import { FinanceModule } from '../finance';
+import { PerformanceModule } from '../performance';
 import { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ChildModule } from '~/common/core/decorator';
 import {
@@ -42,6 +44,8 @@ const services = [
 @ChildModule({
   providers: services,
   imports: [
+    FinanceModule,
+    PerformanceModule,
     TypeOrmExModule.forCustomRepository([
       ProductRepo,
       PaymentTermRepo,

@@ -1,5 +1,6 @@
+import { inScope, scopeOf } from '~/common/helpers/scope.helper';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { IsNull, LessThan } from 'typeorm';
+import { IsNull, LessThan, In } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { DefTransaction } from '~/common/core/decorator';
 import { BaseEnum } from '~/common/enums';
@@ -345,18 +346,20 @@ export class LeadService {
     return { message: this.i18n.commonTranslate('delete_success') };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, user?: UserDto) {
     const lead = await this.repo.findOne({
       where: { id, isDeleted: false },
       relations: { leadSource: true, ownerEmployee: true, disqualifyReason: true },
     });
     if (!lead) throw new NotFoundException(this.i18n.commonTranslate('lead_not_found'));
+    if (user && !(await inScope(this.repo.manager, user, (lead as any).ownerEmployeeId)))
+      throw new NotFoundException();
     const duplicates =
       lead.status === 'converted' ? [] : await this.customerService.findDuplicates(lead, lead.id);
     return { message: this.i18n.commonTranslate('find_success'), data: { ...lead, duplicates } };
   }
 
-  async pagination(body: PaginationDto<LeadFilterDto>) {
+  async pagination(body: PaginationDto<LeadFilterDto>, user?: UserDto) {
     const { skip = 0, take = 20, where = {} as LeadFilterDto } = body;
     const base: any = { isDeleted: false };
     for (const f of ['status', 'leadSourceId', 'ownerEmployeeId', 'rating'])
@@ -378,8 +381,11 @@ export class LeadService {
         },
       ];
     }
+    const scope = user ? await scopeOf(this.repo.manager, user) : null;
+    const scoped = (x: any) =>
+      scope && !scope.all ? { ...x, ownerEmployeeId: In(scope.employeeIds) } : x;
     const [data, total] = await this.repo.findAndCount({
-      where: w,
+      where: Array.isArray(w) ? w.map(scoped) : scoped(w),
       skip,
       take,
       order: { createdDate: 'DESC' },

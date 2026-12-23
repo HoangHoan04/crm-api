@@ -17,6 +17,11 @@ Mã trong code (NV-xx, QT-xx) trỏ về đúng mục trong tài liệu phân t�
 | CRM-06 | Chăm sóc khách hàng (ticket, SLA) | **Xong** |
 | CRM-07 | Dữ liệu cá nhân (đồng ý, yêu cầu của chủ thể dữ liệu) | **Xong** |
 | CRM-08 | Kênh bán (sàn, POS, nhà phân phối) | **Xong** |
+| CRM-09 | Hợp đồng, hóa đơn, công nợ, thu tiền, trả hàng | **Xong** |
+| CRM-10 | Nhóm, chỉ tiêu, hoa hồng | **Xong** |
+| CRM-11 | Hoạt động, RFM, tích điểm | **Xong** |
+| CRM-12 | Đi tuyến, check-in | **Xong** |
+| CRM-13 | Báo cáo, hiệu quả chiến dịch, phạm vi dữ liệu, bảo mật | **Xong** |
 
 ## Chạy trên máy
 
@@ -141,7 +146,48 @@ Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng ti�
 - Quầy: một thu ngân một ca, một quầy một ca (chỉ mục duy nhất trong CSDL); không ca không bán; thu ngân không thấy số hệ thống khi ca đang mở; chênh lệch vượt mức phải ghi lý do; quản lý duyệt, không tự duyệt; giảm giá tay và hủy hóa đơn cần vai trò `QUAN_LY_CUA_HANG`; trả hàng hoàn đúng hình thức đã trả; gửi lại cùng `clientRef` không tạo trùng.
 - Sàn: chống trùng theo gian hàng + mã đơn; mã chưa ghép vào hàng chờ, ghép xong tự giải phóng; trạng thái chỉ tiến, không lùi; sàn báo hoàn chỉ là "đang hoàn" tới khi kho nhận; giá trị bán = tiền hàng − người bán giảm, phí sàn ghi riêng; đơn không có khách dùng khách chung của gian hàng.
 - Nhà phân phối: giao hàng từ đơn hàng công ty cho khách có hồ sơ nhà phân phối thì tự ghi nhập vào sổ tồn của họ; đơn bán ra không tạo doanh thu công ty; vượt tồn thì cảnh báo hoặc chặn theo cấu hình; điểm bán chỉ thuộc một nhà phân phối mỗi nhóm hàng tại một thời điểm, đơn ngoài địa bàn được đánh dấu.
-- Chưa làm: trừ tồn kho công ty và hóa đơn điện tử (thuộc hệ thống kho/kế toán), tích điểm, cổng cho nhà phân phối tự đăng nhập (QT-83), kết nối API thật của sàn.
+- Chưa làm: trừ tồn kho công ty và hóa đơn điện tử (thuộc hệ thống kho/kế toán), cổng cho nhà phân phối tự đăng nhập (QT-83), kết nối API thật của sàn.
+
+## API CRM-09 (tài chính)
+
+| Nhóm | Đường dẫn | Ghi chú |
+|---|---|---|
+| Hợp đồng | `/contracts` | Tạo từ báo giá đã chấp nhận hoặc nhập tay; `review`, `sign`, `terminate`, `renew`; ký xong không sửa |
+| Hóa đơn | `/invoices` | Giao hàng tự sinh đề nghị; `:id/issue` ghi số + ký hiệu (không trùng), tính hạn theo điều khoản, tự gắn tiền cọc; `aging`, `statement/:customerId`, `notes`, `collection-run` |
+| Phiếu thu | `/payments` | Gắn vào từng hóa đơn (QT-39), phần dư là trả trước; tiền cọc gắn `salesOrderId`; `allocate`, `cancel` |
+| Trả hàng | `/sales-returns` | Không vượt số đã giao (QT-38), giá trả = giá thực bán (QT-37); `approve` (không tự duyệt), `receive`, `complete` → hóa đơn giảm |
+
+- Hạn mức: nợ dự kiến = phần chưa xuất hóa đơn của đơn mở + hóa đơn chưa thu − tiền trả trước. Xác nhận đơn bị giữ khi vượt hạn mức hoặc có nợ quá hạn hơn `CREDIT_OVERDUE_HOLD_DAYS` ngày (QT-33).
+- Tuổi nợ: sắp đến hạn 5 ngày tự nhắc; 1–30 ngày giao người phụ trách gọi; 31–60 báo trưởng nhóm; trên 60 báo kế toán trưởng. Mỗi mốc chỉ tạo việc một lần.
+
+## API CRM-10 (hiệu suất)
+
+| Nhóm | Đường dẫn | Ghi chú |
+|---|---|---|
+| Nhóm bán | `/sales-teams` | Một nhân viên chỉ thuộc một nhóm; trưởng nhóm thấy dữ liệu cả nhóm |
+| Chỉ tiêu | `/sales-targets` | Theo tháng, chỉ số `booked` / `revenue` / `collection` (QT-40); `progress` so với thời gian đã trôi |
+| Hoa hồng | `/commissions` | `policies`; `splits/:orderId` (tổng 100%); `period/:period`; `lock` → `confirm` / `dispute` → `approve` → `export` CSV |
+
+- Hoa hồng tính trên tiền thu trước thuế, tại ngày thu, theo chính sách áp ở ngày xác nhận đơn (QT-55). Kỳ đã khóa không sửa; khoản phát sinh sau vào kỳ mở kế tiếp (QT-54). Không tự duyệt (QT-56).
+
+## API CRM-11, 12
+
+| Nhóm | Đường dẫn | Ghi chú |
+|---|---|---|
+| Hoạt động | `/activities` | Hoàn thành phải có kết quả; cơ hội mở phải có việc kế tiếp (QT-43) — `opportunities-without-next` |
+| Tuyến | `/routes` | Thứ trong tuần 1–7, tuần/2 tuần; `my-day`, `kpis?from&to` |
+| Viếng thăm | `/visits` | `check-in` (xa hơn bán kính thì đánh dấu bất thường, không chặn — QT-41; lưu giờ máy và giờ chủ — QT-42; `clientRef` chống trùng), `:id/check-out` có ảnh |
+| Tệp | `/files/upload` | Lưu đĩa `UPLOAD_DIR`, phục vụ ở `/files/...` |
+| RFM | `/rfm` | `run`, `runs`, `customers`, `customer/:id`; tự chạy ngày 1 hằng tháng |
+| Tích điểm | `/loyalty` | Cộng khi đơn đã giao và thu đủ (QT-50), trả hàng trừ lại; điểm hết hạn, dùng điểm gần hết hạn trước (QT-51); quầy đổi điểm thành giảm giá (QT-52) |
+
+## API CRM-13
+
+- `/reports`: `overview` (doanh số chốt, doanh thu, tiền thu tách riêng — QT-40, lãi gộp), `monthly`, `by-employee`, `funnel`, `forecast-accuracy`, `forecast-snapshot`, `support`, `retention`, `campaigns` (ROI, chi phí/khách mới), `clv`.
+- `/exports/customers`: chỉ vai trò được phép, mọi lần xuất ghi nhật ký (QT-57); `/exports/log`.
+- Phạm vi dữ liệu (QT-58) kiểm ở máy chủ: nhân viên kinh doanh chỉ thấy khách, tiềm năng, cơ hội, báo giá, đơn của mình; trưởng nhóm thấy cả nhóm.
+- Chiến dịch có ngân sách phải được giám đốc duyệt (không tự duyệt) trước khi chạy; ghi chi phí thực tế.
+- Nhân viên mới nhận mật khẩu tạm ngẫu nhiên, đăng nhập lần đầu phải đổi (`mustChangePassword`); mật khẩu mới tối thiểu 8 ký tự gồm chữ và số.
 
 ## Kiểm tra
 

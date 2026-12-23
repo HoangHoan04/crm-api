@@ -13,3 +13,7 @@ export * from './sales';
 export * from './support';
 export * from './privacy';
 export * from './channel';
+export * from './engagement';
+export * from './finance';
+export * from './performance';
+export * from './report';
