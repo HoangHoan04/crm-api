@@ -131,7 +131,7 @@ Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng ti�
 |---|---|---|
 | Quầy | `/pos-profiles` | Mỗi quầy có khách lẻ riêng, mức chênh lệch tiền mặt cho phép |
 | Ca | `/pos-shifts` | `open`, `current`, `cash-move`, `close` (nhập số thực đếm), `:id/approve` |
-| Hóa đơn quầy | `/pos-sales` | Bán (giá lấy từ bảng giá), `:id/return`, `:id/cancel` |
+| Hóa đơn quầy | `/pos-sales` | `quote` (tính tiền giỏ hàng, không lưu), bán (giá lấy từ bảng giá), `:id/return`, `:id/cancel` |
 | Gian hàng sàn | `/marketplace-shops` | Ghép mã `:id/maps`, tính tồn đẩy lên sàn `:id/stock-push` |
 | Đơn sàn | `/marketplace-orders` | `ingest`, `status`, `:id/receive-return`, `summary`; lọc `needsMapping`, `unpaidOverdue` |
 | Đối soát sàn | `/marketplace-settlements` | Nhập kỳ sàn trả tiền, so từng đơn |

@@ -343,19 +343,12 @@ export class PosService {
 
   // ---------- Bán ----------
 
-  /** Bán: phải có ca mở (QT-65); gửi lại cùng clientRef không tạo trùng (QT-70). */
-  @DefTransaction()
-  async createSale(user: UserDto, dto: CreatePosSaleDto) {
-    if (dto.clientRef) {
-      const dup = await this.sales.findOne({ where: { clientRef: dto.clientRef } });
-      if (dup)
-        return {
-          message: this.i18n.commonTranslate('pos_sale_duplicate'),
-          data: { id: dup.id, code: dup.code, duplicate: true },
-        };
-    }
-    const s = await this.myOpenShift(user);
-    const profile = s.posProfile!;
+  /** Tính tiền theo bảng giá (giá chưa thuế + thuế), kiểm quyền giảm giá tay (QT-68). */
+  private async price(
+    user: UserDto,
+    profile: PosProfileEntity,
+    dto: { lines: CreatePosSaleDto['lines']; customerId?: string },
+  ) {
     if (
       dto.lines.some(l => (l.discountAmount ?? 0) > 0) &&
       !(await isStoreManager(this.shifts.manager, user))
@@ -392,6 +385,48 @@ export class PosService {
     const discountAmount = r2(lines.reduce((a, l) => a + (l.discountAmount ?? 0), 0));
     const vatAmount = r2(lines.reduce((a, l) => a + l.vatAmount, 0));
     const grandTotal = r2(lines.reduce((a, l) => a + l.lineTotal, 0));
+    return { customerId, lines, subtotal, discountAmount, vatAmount, grandTotal };
+  }
+
+  /** Xem trước tiền của giỏ hàng, không lưu. */
+  async quote(user: UserDto, dto: { lines: CreatePosSaleDto['lines']; customerId?: string }) {
+    const s = await this.myOpenShift(user);
+    const r = await this.price(user, s.posProfile!, dto);
+    return {
+      data: {
+        ...r,
+        lines: r.lines.map(l => ({
+          productId: l.productId,
+          description: l.description,
+          qty: l.qty,
+          unitPrice: l.unitPrice,
+          discountAmount: l.discountAmount ?? 0,
+          vatRate: l.vatRate,
+          vatAmount: l.vatAmount,
+          lineTotal: l.lineTotal,
+        })),
+      },
+    };
+  }
+
+  /** Bán: phải có ca mở (QT-65); gửi lại cùng clientRef không tạo trùng (QT-70). */
+  @DefTransaction()
+  async createSale(user: UserDto, dto: CreatePosSaleDto) {
+    if (dto.clientRef) {
+      const dup = await this.sales.findOne({ where: { clientRef: dto.clientRef } });
+      if (dup)
+        return {
+          message: this.i18n.commonTranslate('pos_sale_duplicate'),
+          data: { id: dup.id, code: dup.code, duplicate: true },
+        };
+    }
+    const s = await this.myOpenShift(user);
+    const profile = s.posProfile!;
+    const { customerId, lines, subtotal, discountAmount, vatAmount, grandTotal } = await this.price(
+      user,
+      profile,
+      dto,
+    );
     const pay = settlePayments(grandTotal, dto.payments);
     if (!pay.ok)
       this.err(pay.reason === 'underpaid' ? 'pos_underpaid' : 'pos_noncash_over', {

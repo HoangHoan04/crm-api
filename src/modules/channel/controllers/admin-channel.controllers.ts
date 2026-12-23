@@ -26,6 +26,7 @@ import {
   OpenShiftDto,
   PosReturnDto,
   PosSaleFilterDto,
+  QuoteDto,
   ReceiveReturnDto,
   SaveDistributorDto,
   SaveDistributorOrderDto,
@@ -114,6 +115,12 @@ export class AdminPosSaleController {
   constructor(private readonly service: PosService) {}
   @DefPost('') create(@Body() dto: CreatePosSaleDto, @CurrentUser() user: UserDto) {
     return this.service.createSale(user, dto);
+  }
+  @DefPost('quote', { summary: 'Tính tiền giỏ hàng, không lưu' }) quote(
+    @Body() dto: QuoteDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.quote(user, dto);
   }
   @DefPost('pagination') pagination(@Body() body: PaginationDto<PosSaleFilterDto>) {
     return this.service.salePagination(body);

@@ -112,6 +112,15 @@ export class CreatePosSaleDto {
   soldAt?: string;
 }
 
+export class QuoteDto {
+  @ApiProperty({ type: [PosLineDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PosLineDto)
+  lines: PosLineDto[];
+  @ApiPropertyOptional() @IsOptional() @IsUUID() customerId?: string;
+}
+
 export class ReturnLineDto {
   @ApiProperty() @IsUUID() lineId: string;
   @ApiProperty() @IsNumber() @Min(0.001) qty: number;
