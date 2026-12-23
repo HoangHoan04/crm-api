@@ -1,12 +1,18 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Between } from 'typeorm';
+import { Between, In } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { DefTransaction } from '~/common/core/decorator';
 import { BaseEnum } from '~/common/enums';
 import { SuccessResponse } from '~/common/helpers';
 import { BusinessException } from '~/common/systems/exceptions';
 import { PaginationDto, UserDto } from '~/dto';
-import { ContactEntity, CustomerEntity, OpportunityEntity, SalesStageEntity } from '~/entities';
+import {
+  ContactEntity,
+  CustomerEntity,
+  OpportunityEntity,
+  QuotationEntity,
+  SalesStageEntity,
+} from '~/entities';
 import {
   OpportunityRepo,
   OpportunityStageLogRepo,
@@ -236,11 +242,20 @@ export class OpportunityService {
     return { message: this.i18n.commonTranslate('update_success') };
   }
 
-  /** QT-10: thua phải có lý do thuộc nhóm opportunity_lost. */
+  /** QT-23: thua phải có lý do. QT-24: còn báo giá hiệu lực thì phải đóng báo giá trước. */
   @DefTransaction()
   async closeLost(user: UserDto, id: string, dto: CloseLostDto): Promise<SuccessResponse> {
     const opp = await this.getOrFail(id);
     this.assertOpen(opp);
+    const liveQuotes = await this.repo.manager.count(QuotationEntity, {
+      where: {
+        opportunityId: id,
+        status: In(['draft', 'pending', 'approved', 'sent']),
+        isDeleted: false,
+      },
+    });
+    if (liveQuotes)
+      throw new BusinessException(this.i18n.commonTranslate('opportunity_has_live_quotation'));
     const reason = await this.reasonRepo.findOne({
       where: { id: dto.reasonId, appliesTo: 'opportunity_lost', isDeleted: false, isActive: true },
     });
@@ -276,7 +291,7 @@ export class OpportunityService {
     return { message: this.i18n.commonTranslate('update_success') };
   }
 
-  /** QT-09: lùi ngày chốt phải ghi lý do và đếm số lần đổi. */
+  /** QT-25: lùi ngày chốt phải ghi lý do và đếm số lần đổi. */
   @DefTransaction()
   async changeCloseDate(
     user: UserDto,
@@ -402,7 +417,7 @@ export class OpportunityService {
     return { data, total };
   }
 
-  /** Dự báo doanh số theo tháng dự kiến chốt (NV-04, QT-09). */
+  /** Dự báo doanh số theo tháng dự kiến chốt (NV-04). */
   async forecast(q: ForecastQueryDto) {
     const where: any = { isDeleted: false, expectedCloseDate: Between(q.from, q.to) };
     if (q.ownerEmployeeId) where.ownerEmployeeId = q.ownerEmployeeId;

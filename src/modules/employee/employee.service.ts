@@ -246,6 +246,7 @@ export class EmployeeService {
       userRole.assignedDate = new Date();
       userRole.description = `Gán vai trò cho nhân viên: ${createDto.code} thành công`;
       userRole.createdDate = new Date();
+      userRole.createdBy = user.id;
 
       userRoles.push(userRole);
     }
@@ -331,6 +332,7 @@ export class EmployeeService {
         userRole.assignedDate = new Date();
         userRole.description = `Cập nhật vai trò cho nhân viên: ${updateDto.code || employee.code} thành công`;
         userRole.createdDate = new Date();
+        userRole.createdBy = user.id;
 
         userRoles.push(userRole);
       }

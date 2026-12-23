@@ -1,0 +1,25 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Check, Column, Entity, Index } from 'typeorm';
+import { CatalogBaseEntity } from './catalog.entity';
+
+/**
+ * Bảng `products` — bản sao hàng hóa dùng để báo giá, bán hàng.
+ * Trong hệ thống đầy đủ, dữ liệu này đồng bộ từ Kho vận (sourceUpdatedAt); khi chạy riêng CRM thì nhập tay.
+ */
+@Entity('products')
+@Index('ux_products_code', ['code'], { unique: true, where: '"isDeleted" = false' })
+@Check(`"vatRate" BETWEEN 0 AND 100`)
+export class ProductEntity extends CatalogBaseEntity {
+  @ApiProperty({ description: 'Đơn vị tính cơ bản' })
+  @Column({ type: 'varchar', length: 50 })
+  uomCode: string;
+  @ApiProperty({ description: 'Thuế suất GTGT (%)' })
+  @Column({ type: 'numeric', precision: 7, scale: 4, default: 10 })
+  vatRate: number;
+  @ApiPropertyOptional({ description: 'Giá vốn chuẩn, dùng tính lãi gộp' })
+  @Column({ type: 'numeric', precision: 18, scale: 2, nullable: true })
+  standardCost?: number;
+  @ApiPropertyOptional({ description: 'Lần cập nhật cuối từ Kho vận' })
+  @Column({ type: 'timestamptz', nullable: true })
+  sourceUpdatedAt?: Date;
+}

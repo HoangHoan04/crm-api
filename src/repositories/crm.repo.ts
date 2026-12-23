@@ -9,6 +9,16 @@ import {
   ReasonCodeEntity,
   SalesStageEntity,
   TerritoryEntity,
+  CustomerCreditEntity,
+  DiscountApprovalRuleEntity,
+  PaymentTermEntity,
+  PriceListEntity,
+  PriceListItemEntity,
+  ProductEntity,
+  QuotationEntity,
+  QuotationLineEntity,
+  SalesOrderEntity,
+  SalesOrderLineEntity,
 } from '~/entities';
 import { CustomRepository } from '~/typeorm';
 import { PrimaryRepo } from './primary.repo';
@@ -42,3 +52,33 @@ export class OpportunityRepo extends PrimaryRepo<OpportunityEntity> {}
 
 @CustomRepository(OpportunityStageLogEntity)
 export class OpportunityStageLogRepo extends PrimaryRepo<OpportunityStageLogEntity> {}
+
+@CustomRepository(CustomerCreditEntity)
+export class CustomerCreditRepo extends PrimaryRepo<CustomerCreditEntity> {}
+
+@CustomRepository(DiscountApprovalRuleEntity)
+export class DiscountApprovalRuleRepo extends PrimaryRepo<DiscountApprovalRuleEntity> {}
+
+@CustomRepository(PaymentTermEntity)
+export class PaymentTermRepo extends PrimaryRepo<PaymentTermEntity> {}
+
+@CustomRepository(PriceListEntity)
+export class PriceListRepo extends PrimaryRepo<PriceListEntity> {}
+
+@CustomRepository(PriceListItemEntity)
+export class PriceListItemRepo extends PrimaryRepo<PriceListItemEntity> {}
+
+@CustomRepository(ProductEntity)
+export class ProductRepo extends PrimaryRepo<ProductEntity> {}
+
+@CustomRepository(QuotationEntity)
+export class QuotationRepo extends PrimaryRepo<QuotationEntity> {}
+
+@CustomRepository(QuotationLineEntity)
+export class QuotationLineRepo extends PrimaryRepo<QuotationLineEntity> {}
+
+@CustomRepository(SalesOrderEntity)
+export class SalesOrderRepo extends PrimaryRepo<SalesOrderEntity> {}
+
+@CustomRepository(SalesOrderLineEntity)
+export class SalesOrderLineRepo extends PrimaryRepo<SalesOrderLineEntity> {}

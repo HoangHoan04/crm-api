@@ -115,7 +115,7 @@ export class LeadService {
     return { message: this.i18n.commonTranslate('update_success') };
   }
 
-  /** QT-11: giao lại thì tính lại hạn liên hệ lần đầu nếu chưa liên hệ. */
+  /** QT-15: giao lại thì tính lại hạn liên hệ lần đầu nếu chưa liên hệ. */
   @DefTransaction()
   async assign(user: UserDto, id: string, dto: AssignLeadDto): Promise<SuccessResponse> {
     const lead = await this.getOrFail(id);

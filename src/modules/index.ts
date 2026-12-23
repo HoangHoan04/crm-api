@@ -9,3 +9,4 @@ export * from './customer';
 export * from './lead';
 export * from './number-series';
 export * from './opportunity';
+export * from './sales';

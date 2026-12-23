@@ -10,3 +10,4 @@ export * from './strings.helper';
 export * from './time-range.helper';
 export * from './validate.helper';
 export * from './phone.helper';
+export * from './role.helper';

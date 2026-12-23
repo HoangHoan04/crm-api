@@ -28,6 +28,8 @@ import { AdminLeadController } from '../lead/controllers/admin-lead.controller';
 import { OpportunityModule } from '../opportunity';
 import { AdminOpportunityController } from '../opportunity/controllers/admin-opportunity.controller';
 import { RoleModule } from '../role';
+import { SalesModule } from '../sales';
+import { SALES_CONTROLLERS } from '../sales/controllers/admin-sales.controllers';
 import { AdminRoleController } from '../role/controllers/admin-role.controller';
 
 @ChildModule({
@@ -47,6 +49,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     AdminCustomerController,
     AdminLeadController,
     AdminOpportunityController,
+    ...SALES_CONTROLLERS,
   ],
   imports: [
     PermissionModule,
@@ -61,6 +64,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     CustomerModule,
     LeadModule,
     OpportunityModule,
+    SalesModule,
   ],
   exports: [],
 })

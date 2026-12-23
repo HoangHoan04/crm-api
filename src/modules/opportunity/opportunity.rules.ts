@@ -1,4 +1,4 @@
-/** Giá trị gia quyền = giá trị × xác suất (QT-09). Làm tròn 2 chữ số. */
+/** Giá trị gia quyền = giá trị × xác suất. Làm tròn 2 chữ số. */
 export function weightedAmount(amount: number, probability: number): number {
   return Math.round(Number(amount) * Number(probability)) / 100;
 }

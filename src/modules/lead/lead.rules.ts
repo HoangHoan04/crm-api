@@ -12,7 +12,7 @@ export function canTransition(from: string, to: string): boolean {
   return (LEAD_TRANSITIONS[from] ?? []).includes(to);
 }
 
-/** QT-11: hạn liên hệ lần đầu = lúc giao + số giờ cấu hình. */
+/** QT-15: hạn liên hệ lần đầu = lúc giao + số giờ cấu hình. */
 export function firstContactDue(assignedAt: Date, hours: number): Date {
   return new Date(assignedAt.getTime() + hours * 3600 * 1000);
 }

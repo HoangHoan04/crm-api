@@ -1,0 +1,561 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { In } from 'typeorm';
+import { v4 as uuidv4 } from 'uuid';
+import { DefTransaction } from '~/common/core/decorator';
+import { CRM_ROLES, getRoleCodes } from '~/common/helpers';
+import { BusinessException } from '~/common/systems/exceptions';
+import { PaginationDto, UserDto } from '~/dto';
+import {
+  ContactEntity,
+  CustomerEntity,
+  OpportunityEntity,
+  OpportunityStageLogEntity,
+  PaymentTermEntity,
+  ProductEntity,
+  QuotationEntity,
+  QuotationLineEntity,
+  SalesOrderEntity,
+  SalesStageEntity,
+} from '~/entities';
+import { SalesOrderLineRepo, SalesOrderRepo } from '~/repositories';
+import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
+import { NumberSeriesService } from '../../number-series/number-series.service';
+import { OrderFilterDto, OrderFromQuotationDto, RecordDeliveryDto, SaveOrderDto } from '../dto';
+import {
+  computeDocument,
+  deliveryStatusOf,
+  evaluateCredit,
+  maxDeliverable,
+  round2,
+} from '../sales.rules';
+import { CustomerCreditService } from './customer-credit.service';
+import { PriceListService } from './price-list.service';
+import { SalesLogService } from './sales-log.service';
+
+const today = () => new Date().toISOString().slice(0, 10);
+const DOC = 'sales_order';
+
+@Injectable()
+export class SalesOrderService {
+  constructor(
+    private readonly repo: SalesOrderRepo,
+    private readonly lineRepo: SalesOrderLineRepo,
+    private readonly priceList: PriceListService,
+    private readonly credit: CustomerCreditService,
+    private readonly numberSeries: NumberSeriesService,
+    private readonly i18n: I18nCustomService,
+    private readonly log: SalesLogService,
+  ) {}
+
+  private err(key: string): never {
+    throw new BusinessException(this.i18n.commonTranslate(key));
+  }
+
+  async getOrFail(id: string) {
+    const o = await this.repo.findOne({ where: { id, isDeleted: false } });
+    if (!o) throw new NotFoundException(this.i18n.commonTranslate('order_not_found'));
+    return o;
+  }
+
+  private async checkParties(dto: {
+    customerId: string;
+    contactId?: string;
+    paymentTermId?: string;
+  }) {
+    const customer = await this.repo.manager.findOne(CustomerEntity, {
+      where: { id: dto.customerId, isDeleted: false },
+    });
+    if (!customer) throw new NotFoundException(this.i18n.commonTranslate('customer_not_found'));
+    if (!customer.isActive) this.err('customer_inactive');
+    if (dto.contactId) {
+      const c = await this.repo.manager.findOne(ContactEntity, {
+        where: { id: dto.contactId, customerId: dto.customerId, isDeleted: false },
+      });
+      if (!c) this.err('contact_not_of_customer');
+    }
+    if (dto.paymentTermId) {
+      const t = await this.repo.manager.findOne(PaymentTermEntity, {
+        where: { id: dto.paymentTermId, isDeleted: false, isActive: true },
+      });
+      if (!t) this.err('payment_term_invalid');
+    }
+    return customer;
+  }
+
+  private async depositOf(paymentTermId: string | undefined | null, grandTotal: number) {
+    if (!paymentTermId) return 0;
+    const t = await this.repo.manager.findOne(PaymentTermEntity, { where: { id: paymentTermId } });
+    return t ? round2((grandTotal * Number(t.depositPercent)) / 100) : 0;
+  }
+
+  private async buildLines(dto: SaveOrderDto, orderDate: string) {
+    const ids = dto.lines.map(l => l.productId);
+    const products = await this.repo.manager.find(ProductEntity, {
+      where: { id: In(ids), isDeleted: false },
+    });
+    const byId = new Map(products.map(p => [p.id, p]));
+    for (const l of dto.lines) if (!byId.get(l.productId)?.isActive) this.err('product_inactive');
+    const prices = await this.priceList.resolvePrices(
+      dto.customerId,
+      ids,
+      orderDate,
+      Object.fromEntries(dto.lines.map(l => [l.productId, l.qty])),
+    );
+    const totals = computeDocument(
+      dto.lines.map(l => {
+        const listPrice = l.listPrice ?? prices[l.productId].listPrice;
+        if (!(listPrice > 0)) this.err('price_missing');
+        return {
+          qty: l.qty,
+          listPrice,
+          lineDiscountPercent: l.lineDiscountPercent ?? 0,
+          taxRate: l.taxRate ?? prices[l.productId].taxRate,
+          floorPrice: prices[l.productId].floorPrice,
+          unitCost: prices[l.productId].unitCost,
+        };
+      }),
+      dto.orderDiscountPercent ?? 0,
+    );
+    // Đơn tạo thẳng (không qua báo giá) không có bước duyệt chiết khấu → không cho bán dưới giá sàn.
+    if (totals.belowFloor) this.err('order_below_floor_use_quotation');
+    const rows = totals.lines.map((t, i) => {
+      const l = dto.lines[i];
+      const p = byId.get(l.productId)!;
+      return {
+        lineNo: i + 1,
+        productId: l.productId,
+        description: l.description || p.name,
+        uomCode: prices[l.productId].uomCode || p.uomCode,
+        qty: t.qty,
+        listPrice: t.listPrice,
+        unitPrice: t.effectiveUnitPrice,
+        discountAmount: round2(t.lineDiscountAmount + t.allocatedOrderDiscount),
+        netAmount: t.netAmount,
+        taxRate: t.taxRate,
+        taxAmount: t.taxAmount,
+        overDeliveryPercent: l.overDeliveryPercent ?? 0,
+        unitCost: t.unitCost ?? null,
+      };
+    });
+    return { totals, rows };
+  }
+
+  private async writeLines(user: UserDto, salesOrderId: string, rows: Record<string, any>[]) {
+    await this.lineRepo.update(
+      { salesOrderId, isDeleted: false },
+      { isDeleted: true, deletedAt: new Date(), deletedBy: user.id },
+    );
+    await this.lineRepo.insert(
+      rows.map(r => this.lineRepo.create({ ...r, id: uuidv4(), salesOrderId, createdBy: user.id })),
+    );
+  }
+
+  @DefTransaction()
+  async create(user: UserDto, dto: SaveOrderDto) {
+    const customer = await this.checkParties(dto);
+    const orderDate = dto.orderDate || today();
+    const { totals, rows } = await this.buildLines(dto, orderDate);
+    const o = this.repo.create({
+      id: uuidv4(),
+      code: await this.numberSeries.next('salesOrder'),
+      channel: 'direct',
+      customerId: dto.customerId,
+      contactId: dto.contactId ?? null,
+      opportunityId: dto.opportunityId ?? null,
+      ownerEmployeeId: user.employeeId || customer.ownerEmployeeId,
+      orderDate,
+      expectedDeliveryDate: dto.expectedDeliveryDate ?? null,
+      shipToAddress: dto.shipToAddress ?? customer.address ?? null,
+      paymentTermId: dto.paymentTermId ?? null,
+      status: 'draft',
+      grossAmount: totals.grossAmount,
+      discountAmount: round2(totals.lineDiscountAmount + totals.orderDiscountAmount),
+      netAmount: totals.netAmount,
+      taxAmount: totals.taxAmount,
+      grandTotal: totals.grandTotal,
+      depositAmount: await this.depositOf(dto.paymentTermId, totals.grandTotal),
+      note: dto.note,
+      createdBy: user.id,
+    });
+    await this.repo.insert(o);
+    await this.writeLines(user, o.id, rows);
+    await this.log.action(
+      user,
+      'SalesOrderEntity',
+      o.id,
+      'CREATE',
+      `Tạo đơn hàng ${o.code}`,
+      {},
+      { grandTotal: o.grandTotal },
+    );
+    return {
+      message: this.i18n.commonTranslate('create_success'),
+      data: { id: o.id, code: o.code },
+    };
+  }
+
+  /** QT-03: đơn lấy nguyên dòng, giá và chiết khấu từ báo giá đã được khách chấp nhận; không gõ lại. */
+  @DefTransaction()
+  async createFromQuotation(user: UserDto, quotationId: string, dto: OrderFromQuotationDto) {
+    const q = await this.repo.manager.findOne(QuotationEntity, {
+      where: { id: quotationId, isDeleted: false },
+    });
+    if (!q) throw new NotFoundException(this.i18n.commonTranslate('quotation_not_found'));
+    if (q.status !== 'accepted') this.err('quotation_not_accepted');
+    if (q.validUntil < today()) this.err('quotation_expired');
+    const existed = await this.repo.findOne({
+      where: {
+        quotationId,
+        isDeleted: false,
+        status: In(['draft', 'confirmed', 'in_progress', 'on_hold', 'completed']),
+      },
+    });
+    if (existed) this.err('quotation_already_ordered');
+    const customer = await this.checkParties({
+      customerId: q.customerId,
+      contactId: q.contactId,
+      paymentTermId: dto.paymentTermId,
+    });
+    const qLines = await this.repo.manager.find(QuotationLineEntity, {
+      where: { quotationId, isDeleted: false },
+      order: { lineNo: 'ASC' },
+    });
+    const o = this.repo.create({
+      id: uuidv4(),
+      code: await this.numberSeries.next('salesOrder'),
+      channel: 'direct',
+      customerId: q.customerId,
+      contactId: q.contactId ?? null,
+      quotationId,
+      opportunityId: q.opportunityId ?? null,
+      ownerEmployeeId: q.ownerEmployeeId,
+      orderDate: today(),
+      expectedDeliveryDate: dto.expectedDeliveryDate ?? null,
+      shipToAddress: dto.shipToAddress ?? customer.address ?? null,
+      paymentTermId: dto.paymentTermId ?? null,
+      status: 'draft',
+      grossAmount: q.grossAmount,
+      discountAmount: round2(Number(q.lineDiscountAmount) + Number(q.orderDiscountAmount)),
+      netAmount: q.netAmount,
+      taxAmount: q.taxAmount,
+      grandTotal: q.grandTotal,
+      depositAmount: await this.depositOf(dto.paymentTermId, Number(q.grandTotal)),
+      createdBy: user.id,
+    });
+    await this.repo.insert(o);
+    await this.writeLines(
+      user,
+      o.id,
+      qLines.map(l => ({
+        lineNo: l.lineNo,
+        productId: l.productId,
+        description: l.description,
+        uomCode: l.uomCode,
+        qty: l.qty,
+        listPrice: l.listPrice,
+        unitPrice: round2(Number(l.netAmount) / Number(l.qty)),
+        discountAmount: round2(Number(l.qty) * Number(l.listPrice) - Number(l.netAmount)),
+        netAmount: l.netAmount,
+        taxRate: l.taxRate,
+        taxAmount: l.taxAmount,
+        overDeliveryPercent: 0,
+        unitCost: l.unitCost ?? null,
+      })),
+    );
+    await this.log.action(
+      user,
+      'SalesOrderEntity',
+      o.id,
+      'CREATE',
+      `Tạo đơn hàng ${o.code} từ báo giá ${q.code} lần ${q.revision}`,
+    );
+    return {
+      message: this.i18n.commonTranslate('create_success'),
+      data: { id: o.id, code: o.code },
+    };
+  }
+
+  /** QT-36: chỉ sửa khi còn nháp. Đơn tạo từ báo giá giữ nguyên giá, chỉ sửa thông tin giao hàng. */
+  @DefTransaction()
+  async update(user: UserDto, id: string, dto: SaveOrderDto) {
+    const o = await this.getOrFail(id);
+    if (o.status !== 'draft') this.err('order_not_draft');
+    if (o.quotationId) {
+      await this.repo.update(id, {
+        expectedDeliveryDate: dto.expectedDeliveryDate ?? o.expectedDeliveryDate,
+        shipToAddress: dto.shipToAddress ?? o.shipToAddress,
+        paymentTermId: dto.paymentTermId ?? o.paymentTermId,
+        depositAmount: await this.depositOf(
+          dto.paymentTermId ?? o.paymentTermId,
+          Number(o.grandTotal),
+        ),
+        note: dto.note ?? o.note,
+        updatedBy: user.id,
+      });
+    } else {
+      await this.checkParties({ ...dto, customerId: o.customerId });
+      const { totals, rows } = await this.buildLines(
+        { ...dto, customerId: o.customerId },
+        o.orderDate,
+      );
+      await this.repo.update(id, {
+        contactId: dto.contactId ?? null,
+        expectedDeliveryDate: dto.expectedDeliveryDate ?? null,
+        shipToAddress: dto.shipToAddress ?? null,
+        paymentTermId: dto.paymentTermId ?? null,
+        grossAmount: totals.grossAmount,
+        discountAmount: round2(totals.lineDiscountAmount + totals.orderDiscountAmount),
+        netAmount: totals.netAmount,
+        taxAmount: totals.taxAmount,
+        grandTotal: totals.grandTotal,
+        depositAmount: await this.depositOf(dto.paymentTermId, totals.grandTotal),
+        note: dto.note,
+        updatedBy: user.id,
+      });
+      await this.writeLines(user, id, rows);
+    }
+    await this.log.action(user, 'SalesOrderEntity', id, 'UPDATE', `Sửa đơn hàng ${o.code}`);
+    return { message: this.i18n.commonTranslate('update_success') };
+  }
+
+  /** Cơ hội gắn với đơn tự chốt thắng khi đơn được xác nhận (dữ liệu chảy một chiều, QT-03). */
+  private async winOpportunity(user: UserDto, opportunityId: string, amount: number) {
+    const opp = await this.repo.manager.findOne(OpportunityEntity, {
+      where: { id: opportunityId, isDeleted: false },
+    });
+    if (!opp || opp.status !== 'open') return;
+    const won = await this.repo.manager.findOne(SalesStageEntity, {
+      where: { stageType: 'won', isDeleted: false, isActive: true },
+      order: { stageOrder: 'ASC' },
+    });
+    if (!won) return;
+    await this.repo.manager.update(OpportunityEntity, opportunityId, {
+      status: 'won',
+      salesStageId: won.id,
+      probability: 100,
+      forecastCategory: 'commit',
+      amount,
+      closedAt: new Date(),
+      updatedBy: user.id,
+    });
+    await this.repo.manager.insert(OpportunityStageLogEntity, {
+      id: uuidv4(),
+      opportunityId,
+      fromStageId: opp.salesStageId,
+      toStageId: won.id,
+      changedAt: new Date(),
+      changedBy: user.id,
+      amount,
+      probability: 100,
+      note: 'Đơn hàng được xác nhận',
+      createdBy: user.id,
+    });
+  }
+
+  /** QT-33: xác nhận đơn; vượt hạn mức nợ thì tạm giữ hoặc cảnh báo theo mức kiểm soát của khách. */
+  @DefTransaction()
+  async confirm(user: UserDto, id: string) {
+    const o = await this.getOrFail(id);
+    if (o.status !== 'draft') this.err('order_not_draft');
+    const [credit, exposure] = await Promise.all([
+      this.credit.current(o.customerId),
+      this.credit.openExposure(o.customerId, o.id),
+    ]);
+    const result = evaluateCredit(
+      credit
+        ? { creditLimit: Number(credit.creditLimit), controlLevel: credit.controlLevel }
+        : null,
+      exposure,
+      Number(o.grandTotal),
+    );
+    const hold = result.outcome === 'hold';
+    await this.repo.update(id, {
+      status: hold ? 'on_hold' : 'confirmed',
+      holdReason: hold ? 'credit_limit' : null,
+      holdNote: hold
+        ? `Nợ dự kiến ${result.exposure.toLocaleString('vi-VN')} vượt hạn mức ${result.limit?.toLocaleString('vi-VN')}`
+        : null,
+      confirmedAt: hold ? null : new Date(),
+      updatedBy: user.id,
+    });
+    if (!hold && o.opportunityId)
+      await this.winOpportunity(user, o.opportunityId, Number(o.netAmount));
+    await this.log.approval(user, DOC, id, 'submit', 0, hold ? 'Vượt hạn mức nợ' : undefined);
+    await this.log.action(
+      user,
+      'SalesOrderEntity',
+      id,
+      'UPDATE',
+      hold ? `Đơn ${o.code} bị tạm giữ do vượt hạn mức nợ` : `Xác nhận đơn ${o.code}`,
+      { status: o.status },
+      { status: hold ? 'on_hold' : 'confirmed', credit: result },
+    );
+    return {
+      message: this.i18n.commonTranslate(
+        hold
+          ? 'order_on_hold_credit'
+          : result.outcome === 'warn'
+            ? 'order_confirmed_credit_warn'
+            : 'order_confirmed',
+      ),
+      data: { status: hold ? 'on_hold' : 'confirmed', credit: result },
+    };
+  }
+
+  /** QT-33: chỉ người có quyền tín dụng mở tạm giữ. */
+  @DefTransaction()
+  async releaseHold(user: UserDto, id: string, comment: string) {
+    const o = await this.getOrFail(id);
+    if (o.status !== 'on_hold') this.err('order_not_on_hold');
+    const roles = await getRoleCodes(this.repo.manager, user.id);
+    if (!user.isAdmin && !roles.has(CRM_ROLES.CREDIT) && !roles.has(CRM_ROLES.DIRECTOR))
+      this.err('no_credit_permission');
+    await this.repo.update(id, {
+      status: 'confirmed',
+      holdReason: null,
+      holdNote: null,
+      confirmedAt: new Date(),
+      updatedBy: user.id,
+    });
+    if (o.opportunityId) await this.winOpportunity(user, o.opportunityId, Number(o.netAmount));
+    await this.log.approval(user, DOC, id, 'release', 0, comment);
+    await this.log.action(
+      user,
+      'SalesOrderEntity',
+      id,
+      'UPDATE',
+      `Mở tạm giữ đơn ${o.code}: ${comment}`,
+    );
+    return { message: this.i18n.commonTranslate('update_success') };
+  }
+
+  /**
+   * Ghi nhận số đã giao (thường do Kho vận gửi sang). QT-34: không vượt SL đặt cộng % giao dư.
+   * QT-06: cập nhật trạng thái giao riêng với trạng thái hóa đơn.
+   */
+  @DefTransaction()
+  async recordDelivery(user: UserDto, id: string, dto: RecordDeliveryDto) {
+    const o = await this.getOrFail(id);
+    if (!['confirmed', 'in_progress'].includes(o.status)) this.err('order_not_deliverable');
+    const lines = await this.lineRepo.find({ where: { salesOrderId: id, isDeleted: false } });
+    const byId = new Map(lines.map(l => [l.id, l]));
+    for (const d of dto.lines) {
+      const l = byId.get(d.lineId);
+      if (!l) this.err('order_line_not_found');
+      const next = Number(l.deliveredQty) + d.qty;
+      if (next > maxDeliverable(Number(l.qty), Number(l.overDeliveryPercent)) + 1e-9)
+        this.err('over_delivery');
+      l.deliveredQty = next;
+    }
+    for (const d of dto.lines)
+      await this.lineRepo.update(d.lineId, {
+        deliveredQty: byId.get(d.lineId)!.deliveredQty,
+        updatedBy: user.id,
+      });
+    const deliveryStatus = deliveryStatusOf(
+      lines.map(l => ({ qty: Number(l.qty), deliveredQty: Number(l.deliveredQty) })),
+    );
+    const status = deliveryStatus === 'full' ? 'completed' : 'in_progress';
+    await this.repo.update(id, { deliveryStatus, status, updatedBy: user.id });
+    await this.log.action(
+      user,
+      'SalesOrderEntity',
+      id,
+      'UPDATE',
+      `Ghi nhận giao hàng đơn ${o.code}${dto.reference ? ` (phiếu ${dto.reference})` : ''}`,
+      {},
+      dto,
+    );
+    return {
+      message: this.i18n.commonTranslate('update_success'),
+      data: { deliveryStatus, status },
+    };
+  }
+
+  /** QT-35: chưa giao gì thì hủy được; đã giao một phần thì chỉ đóng phần còn lại kèm lý do. */
+  @DefTransaction()
+  async cancelOrClose(user: UserDto, id: string, reason: string) {
+    const o = await this.getOrFail(id);
+    if (['closed', 'cancelled', 'completed'].includes(o.status)) this.err('order_already_closed');
+    const status = o.deliveryStatus === 'none' ? 'cancelled' : 'closed';
+    await this.repo.update(id, {
+      status,
+      closeReason: reason,
+      holdReason: null,
+      updatedBy: user.id,
+    });
+    await this.log.approval(user, DOC, id, 'cancel', 0, reason);
+    await this.log.action(
+      user,
+      'SalesOrderEntity',
+      id,
+      'UPDATE',
+      `${status === 'cancelled' ? 'Hủy' : 'Đóng phần còn lại của'} đơn ${o.code}: ${reason}`,
+    );
+    return { message: this.i18n.commonTranslate('update_success'), data: { status } };
+  }
+
+  async softDelete(user: UserDto, id: string) {
+    const o = await this.getOrFail(id);
+    if (o.status !== 'draft') this.err('order_cannot_delete');
+    await this.repo.update(id, {
+      isDeleted: true,
+      deletedAt: new Date(),
+      deletedBy: user.id,
+      updatedBy: user.id,
+    });
+    await this.log.action(user, 'SalesOrderEntity', id, 'DELETE', `Xóa đơn nháp ${o.code}`);
+    return { message: this.i18n.commonTranslate('delete_success') };
+  }
+
+  async findOne(id: string) {
+    const o = await this.repo.findOne({
+      where: { id, isDeleted: false },
+      relations: {
+        customer: true,
+        contact: true,
+        quotation: true,
+        ownerEmployee: true,
+        paymentTerm: true,
+      },
+    });
+    if (!o) throw new NotFoundException(this.i18n.commonTranslate('order_not_found'));
+    const [lines, approvals, credit] = await Promise.all([
+      this.lineRepo.find({
+        where: { salesOrderId: id, isDeleted: false },
+        relations: { product: true },
+        order: { lineNo: 'ASC' },
+      }),
+      this.log.approvals(DOC, id),
+      this.credit.summary(o.customerId),
+    ]);
+    return {
+      message: this.i18n.commonTranslate('find_success'),
+      data: { ...o, lines, approvals, credit: { ...credit, history: undefined } },
+    };
+  }
+
+  async pagination(body: PaginationDto<OrderFilterDto>) {
+    const { skip = 0, take = 20, where = {} as OrderFilterDto } = body;
+    const qb = this.repo
+      .createQueryBuilder('o')
+      .leftJoinAndSelect('o.customer', 'c')
+      .leftJoinAndSelect('o.ownerEmployee', 'e')
+      .where('o."isDeleted" = false');
+    if (where.status) qb.andWhere('o.status = :status', { status: where.status });
+    if (where.deliveryStatus) qb.andWhere('o."deliveryStatus" = :ds', { ds: where.deliveryStatus });
+    if (where.customerId) qb.andWhere('o."customerId" = :cid', { cid: where.customerId });
+    if (where.ownerEmployeeId)
+      qb.andWhere('o."ownerEmployeeId" = :eid', { eid: where.ownerEmployeeId });
+    if (where.dateFrom) qb.andWhere('o."orderDate" >= :df', { df: where.dateFrom });
+    if (where.dateTo) qb.andWhere('o."orderDate" <= :dt', { dt: where.dateTo });
+    if (where.keyword)
+      qb.andWhere('(o.code ILIKE :kw OR c.name ILIKE :kw)', { kw: `%${where.keyword}%` });
+    const [data, total] = await qb
+      .orderBy('o.createdDate', 'DESC')
+      .skip(skip)
+      .take(take)
+      .getManyAndCount();
+    return { data, total };
+  }
+}

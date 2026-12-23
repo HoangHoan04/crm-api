@@ -3,6 +3,8 @@ export const DOC_PREFIX = {
   customer: 'KH',
   lead: 'TN',
   opportunity: 'CH',
+  quotation: 'BG',
+  salesOrder: 'DH',
 } as const;
 
 export type DocType = keyof typeof DOC_PREFIX;

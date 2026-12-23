@@ -1,0 +1,65 @@
+import { MiddlewareConsumer, NestModule } from '@nestjs/common';
+import { ChildModule } from '~/common/core/decorator';
+import {
+  ApprovalLogRepo,
+  CustomerCreditRepo,
+  DiscountApprovalRuleRepo,
+  PaymentTermRepo,
+  PriceListItemRepo,
+  PriceListRepo,
+  ProductRepo,
+  QuotationLineRepo,
+  QuotationRepo,
+  SalesOrderLineRepo,
+  SalesOrderRepo,
+} from '~/repositories';
+import { TypeOrmExModule } from '~/typeorm';
+import { ActionLogModule } from '../action-log';
+import { NumberSeriesModule } from '../number-series';
+import { CustomerCreditService } from './services/customer-credit.service';
+import { PriceListService } from './services/price-list.service';
+import { QuotationService } from './services/quotation.service';
+import {
+  ApprovalRuleService,
+  PaymentTermService,
+  ProductService,
+} from './services/sales-catalog.services';
+import { SalesLogService } from './services/sales-log.service';
+import { SalesOrderService } from './services/sales-order.service';
+
+const services = [
+  SalesLogService,
+  ProductService,
+  PaymentTermService,
+  ApprovalRuleService,
+  PriceListService,
+  CustomerCreditService,
+  QuotationService,
+  SalesOrderService,
+];
+
+/** CRM-05: hàng hóa, bảng giá, hạn mức nợ, báo giá, đơn hàng. */
+@ChildModule({
+  providers: services,
+  imports: [
+    TypeOrmExModule.forCustomRepository([
+      ProductRepo,
+      PaymentTermRepo,
+      DiscountApprovalRuleRepo,
+      PriceListRepo,
+      PriceListItemRepo,
+      CustomerCreditRepo,
+      QuotationRepo,
+      QuotationLineRepo,
+      SalesOrderRepo,
+      SalesOrderLineRepo,
+      ApprovalLogRepo,
+    ]),
+    ActionLogModule,
+    NumberSeriesModule,
+  ],
+  exports: services,
+})
+export class SalesModule implements NestModule {
+  configure(_consumer: MiddlewareConsumer) {}
+}
