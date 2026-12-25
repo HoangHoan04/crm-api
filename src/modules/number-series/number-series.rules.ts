@@ -18,6 +18,10 @@ export const DOC_PREFIX = {
   refund: 'PC',
   salesReturn: 'TH',
   route: 'TU',
+  call: 'CG',
+  callList: 'DSG',
+  automation: 'KB',
+  warrantyClaim: 'BH',
 } as const;
 
 export type DocType = keyof typeof DOC_PREFIX;

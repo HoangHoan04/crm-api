@@ -17,3 +17,8 @@ export * from './engagement';
 export * from './finance';
 export * from './performance';
 export * from './report';
+export * from './notification';
+export * from './warranty';
+export * from './call-center';
+export * from './automation';
+export * from './public';

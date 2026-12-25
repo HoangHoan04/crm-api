@@ -42,7 +42,26 @@ export class LeadEntity extends PrimaryBaseEntity {
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) campaignId?: string;
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) ownerEmployeeId?: string;
 
+  @ApiPropertyOptional({ description: 'Khu vực, dùng để phân người' })
+  @Column({ type: 'uuid', nullable: true })
+  territoryId?: string;
+  @ApiPropertyOptional({ description: 'Sản phẩm quan tâm' })
+  @Column({ type: 'uuid', nullable: true })
+  productId?: string;
+  @ApiPropertyOptional({ description: 'Khách cũ trùng thông tin (QT-12, QT-17)' })
+  @Column({ type: 'uuid', nullable: true })
+  matchedCustomerId?: string;
+
   @ApiProperty() @Column({ type: 'int', default: 0 }) score: number;
+  @ApiProperty({ description: 'Các dấu hiệu chấm điểm đang có', type: [String] })
+  @Column({ type: 'varchar', array: true, default: '{}' })
+  signals: string[];
+  @ApiProperty({ description: 'Điểm cộng trừ thêm (kịch bản tiếp thị, chấm tay)' })
+  @Column({ type: 'int', default: 0 })
+  bonusScore: number;
+  @ApiPropertyOptional({ description: 'Đánh giá BANT: budget, authority, need, timeline' })
+  @Column({ type: 'jsonb', nullable: true })
+  bant?: { budget?: string; authority?: string; need?: string; timeline?: string };
 
   @ApiPropertyOptional({ description: 'hot | warm | cold' })
   @Column({ type: 'varchar', length: 10, nullable: true })
@@ -58,6 +77,12 @@ export class LeadEntity extends PrimaryBaseEntity {
   @ApiPropertyOptional() @Column({ type: 'date', nullable: true }) nurtureUntil?: string;
   @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) firstContactDueAt?: Date;
   @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) firstContactedAt?: Date;
+  @ApiPropertyOptional({ description: 'Đã báo quản lý vì quá hạn liên hệ (QT-15)' })
+  @Column({ type: 'timestamptz', nullable: true })
+  overdueNotifiedAt?: Date;
+  @ApiProperty({ description: 'Số lần bị thu hồi do quá hạn' })
+  @Column({ type: 'int', default: 0 })
+  recallCount: number;
   @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) convertedAt?: Date;
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) convertedCustomerId?: string;
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) convertedContactId?: string;

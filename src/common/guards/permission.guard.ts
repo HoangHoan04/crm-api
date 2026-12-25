@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import { DATA_SOURCE } from '~/common/constants/typeorm';
-import { canAccessApiPath, mergeRolePermissions } from '~/common/helpers/permission.helper';
+import {
+  canAccessApiPath,
+  canPortalUserAccess,
+  mergeRolePermissions,
+} from '~/common/helpers/permission.helper';
 import { RoleEntity } from '~/entities/auth/role.entity';
 import { UserRoleEntity } from '~/entities/auth/user-roles.entity';
 
@@ -23,6 +27,10 @@ export class PermissionGuard implements CanActivate {
     if (user.isAdmin) return true;
 
     const requestPath = request.originalUrl || request.url;
+    if (user.customerId) {
+      if (canPortalUserAccess(requestPath)) return true;
+      throw new ForbiddenException('Bạn không có quyền truy cập chức năng này');
+    }
     const profile = await this.loadUserPermissionProfile(user.id);
 
     if (canAccessApiPath(requestPath, profile, false)) {

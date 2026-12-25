@@ -398,12 +398,13 @@ export class PosService {
     });
     // Đổi điểm là giảm giá (QT-52): chia vào các dòng theo tỷ lệ tiền hàng, giảm cả thuế.
     let redeemValue = 0;
+    let redeemPoints = 0;
     if (dto.redeemPoints && dto.redeemPoints > 0) {
       if (customerId === profile.walkInCustomerId) this.err('loyalty_need_customer');
-      const bal = await this.loyalty.balance(customerId);
-      if (bal.points < dto.redeemPoints) this.err('loyalty_not_enough_points');
       const sumNet = lines.reduce((a, l) => a + l.net, 0);
-      redeemValue = Math.min(dto.redeemPoints * bal.pointValue, sumNet);
+      const r = await this.loyalty.quoteRedeem(customerId, dto.redeemPoints, sumNet);
+      redeemValue = r.amount;
+      redeemPoints = r.points;
       let left = redeemValue;
       lines.forEach((l, i) => {
         const extra = i === lines.length - 1 ? left : Math.round((redeemValue * l.net) / sumNet);
@@ -421,7 +422,41 @@ export class PosService {
     const discountAmount = r2(lines.reduce((a, l) => a + (l.discountAmount ?? 0), 0));
     const vatAmount = r2(lines.reduce((a, l) => a + l.vatAmount, 0));
     const grandTotal = r2(lines.reduce((a, l) => a + l.lineTotal, 0));
-    return { customerId, lines, subtotal, discountAmount, vatAmount, grandTotal, redeemValue };
+    return {
+      customerId,
+      lines,
+      subtotal,
+      discountAmount,
+      vatAmount,
+      grandTotal,
+      redeemValue,
+      redeemPoints,
+    };
+  }
+
+  /** Bảng giá của quầy để máy quầy giữ sẵn, dùng khi mất mạng (QT-70). */
+  async priceBook(user: UserDto) {
+    const s = await this.myOpenShift(user);
+    const products = await this.sales.manager.find(ProductEntity, {
+      where: { isActive: true, isDeleted: false },
+      order: { name: 'ASC' },
+    });
+    const resolved = products.length
+      ? await this.prices.resolvePrices(
+          s.posProfile!.walkInCustomerId,
+          products.map(p => p.id!),
+          vnDate(),
+        )
+      : {};
+    return {
+      data: products
+        .filter(p => resolved[p.id!]?.listPrice != null)
+        .map(p => ({
+          productId: p.id,
+          unitPrice: resolved[p.id!].listPrice,
+          vatRate: resolved[p.id!].taxRate,
+        })),
+    };
   }
 
   /** Xem trước tiền của giỏ hàng, không lưu. */
@@ -466,8 +501,16 @@ export class PosService {
     }
     const s = await this.myOpenShift(user);
     const profile = s.posProfile!;
-    const { customerId, lines, subtotal, discountAmount, vatAmount, grandTotal, redeemValue } =
-      await this.price(user, profile, dto);
+    const {
+      customerId,
+      lines,
+      subtotal,
+      discountAmount,
+      vatAmount,
+      grandTotal,
+      redeemValue,
+      redeemPoints,
+    } = await this.price(user, profile, dto);
     const pay = settlePayments(grandTotal, dto.payments);
     if (!pay.ok)
       this.err(pay.reason === 'underpaid' ? 'pos_underpaid' : 'pos_noncash_over', {
@@ -507,8 +550,8 @@ export class PosService {
         lineTotal: l.lineTotal,
         createdBy: user.id,
       } as any);
-    if (dto.redeemPoints && redeemValue > 0)
-      await this.loyalty.redeem(customerId, dto.redeemPoints, 'pos_sale', id);
+    if (redeemPoints > 0)
+      await this.loyalty.redeem(customerId, redeemPoints, 'pos_sale', id, `Hóa đơn ${code}`);
     const earned =
       customerId !== profile.walkInCustomerId
         ? await this.loyalty.earn(
@@ -627,6 +670,7 @@ export class PosService {
   }
 
   /** Hủy hóa đơn: chỉ quản lý, chỉ khi ca còn mở (QT-65, QT-68). */
+  @DefTransaction()
   async cancelSale(user: UserDto, id: string, reason: string) {
     const sale = await this.sales.findOne({
       where: { id, isDeleted: false },
@@ -642,6 +686,33 @@ export class PosService {
     )
       this.err('pos_sale_has_return');
     await this.sales.update(id, { status: 'cancelled', updatedBy: user.id });
+    if (sale.saleType === 'sale') {
+      await this.loyalty.refund(
+        sale.customerId,
+        Number.MAX_SAFE_INTEGER,
+        'pos_sale',
+        id,
+        `Hủy hóa đơn ${sale.code}`,
+      );
+      await this.loyalty.unearn('pos_sale', id, `Hủy hóa đơn ${sale.code}`);
+    } else {
+      // Hủy phiếu trả: hàng coi như chưa trả, điểm đã trừ được hoàn lại.
+      const ls = await this.saleLines.find({ where: { saleId: id, isDeleted: false } });
+      for (const l of ls)
+        if (l.returnOfLineId)
+          await this.saleLines.decrement(
+            { id: l.returnOfLineId },
+            'returnedQty',
+            Math.abs(Number(l.qty)),
+          );
+      await this.loyalty.refund(
+        sale.customerId,
+        Number.MAX_SAFE_INTEGER,
+        'pos_return',
+        id,
+        `Hủy phiếu trả ${sale.code}`,
+      );
+    }
     await this.log(user, id, 'PosSaleEntity', `Hủy hóa đơn ${sale.code}: ${reason}`);
     return { message: this.i18n.commonTranslate('update_success') };
   }

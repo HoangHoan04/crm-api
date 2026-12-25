@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { EmailService } from '../../email/email.service';
+import { NotificationService } from '../../notification/services/notification.service';
 import { TicketService } from './ticket.service';
 
 /**
@@ -16,6 +17,7 @@ export class SlaMonitorService {
   constructor(
     private readonly tickets: TicketService,
     private readonly email: EmailService,
+    private readonly notices: NotificationService,
   ) {}
 
   private get mailEnabled() {
@@ -48,6 +50,15 @@ export class SlaMonitorService {
             `[CRM] Phiếu ${t.code} quá hạn cam kết`,
             `<p>Phiếu <b>${t.code}</b> – ${t.subject} (khách ${t.customer?.name}) đã quá hạn. Người xử lý: ${t.assignee?.fullName ?? 'chưa giao'}.</p>`,
           );
+          const late = {
+            kind: 'sla' as const,
+            title: `Phiếu ${t.code} quá hạn cam kết`,
+            body: t.subject,
+            refType: 'ticket',
+            refId: t.id,
+          };
+          await this.notices.toEmployees([t.assigneeEmployeeId], late);
+          await this.notices.toRoles(['GIAM_DOC'], late);
           breached++;
         } else if (states.includes('warning') && !t.slaWarnedAt) {
           await this.tickets.markAlert(
@@ -60,6 +71,13 @@ export class SlaMonitorService {
             `[CRM] Phiếu ${t.code} sắp quá hạn`,
             `<p>Phiếu <b>${t.code}</b> – ${t.subject} đã dùng hơn ${Number(t.slaPolicy?.warnAtPercent)}% thời gian cam kết.</p>`,
           );
+          await this.notices.toEmployees([t.assigneeEmployeeId], {
+            kind: 'sla',
+            title: `Phiếu ${t.code} sắp quá hạn`,
+            body: t.subject,
+            refType: 'ticket',
+            refId: t.id,
+          });
           warned++;
         }
       }

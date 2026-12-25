@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { EntityManager } from 'typeorm';
 import { getRoleCodes } from '~/common/helpers/role.helper';
 import { scopeOf } from '~/common/helpers/scope.helper';
+import { buildXlsx } from '~/common/helpers/xlsx.helper';
 import { BaseEnum } from '~/common/enums';
 import { UserDto } from '~/dto';
 import { ForecastSnapshotRepo } from '~/repositories';
@@ -431,40 +432,33 @@ export class ReportService {
       dataBefore: '{}',
       dataAfter: JSON.stringify(filter),
     } as any);
-    const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const head = [
-      'Mã',
-      'Tên',
-      'Loại',
-      'Mã số thuế',
-      'Điện thoại',
-      'Email',
-      'Địa chỉ',
-      'Loại khách',
-      'Phụ trách',
-      'Đồng ý nhận quảng cáo',
-    ];
-    const csv = [
-      head.join(','),
-      ...rows.map(r =>
-        [
-          r.code,
-          r.name,
-          r.customerType,
-          r.taxCode,
-          r.phone,
-          r.email,
-          r.address,
-          r.group,
-          r.owner,
-          r.mkt ? 'Có' : 'Không',
-        ]
-          .map(esc)
-          .join(','),
-      ),
-    ].join('\n');
+    const content = await buildXlsx(
+      'Khách hàng',
+      [
+        { header: 'Mã', key: 'code', width: 14 },
+        { header: 'Tên', key: 'name', width: 34 },
+        { header: 'Loại', key: 'type', width: 14 },
+        { header: 'Mã số thuế', key: 'taxCode', width: 16 },
+        { header: 'Điện thoại', key: 'phone', width: 16 },
+        { header: 'Email', key: 'email', width: 28 },
+        { header: 'Địa chỉ', key: 'address', width: 40 },
+        { header: 'Nhóm khách', key: 'group', width: 18 },
+        { header: 'Phụ trách', key: 'owner', width: 24 },
+        { header: 'Đồng ý nhận quảng cáo', key: 'mkt', width: 24 },
+      ],
+      rows.map(r => ({
+        ...r,
+        type: r.customerType === 'company' ? 'Công ty' : 'Cá nhân',
+        mkt: r.mkt ? 'Có' : 'Không',
+      })),
+    );
     return {
-      data: { filename: `khach-hang-${vnDate()}.csv`, rows: rows.length, content: '\uFEFF' + csv },
+      data: {
+        filename: `khach-hang-${vnDate()}.xlsx`,
+        rows: rows.length,
+        encoding: 'base64',
+        content,
+      },
     };
   }
 

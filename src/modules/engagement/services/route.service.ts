@@ -8,6 +8,7 @@ import { CustomerEntity, EmployeeEntity } from '~/entities';
 import { RouteRepo, RouteStopRepo, VisitRepo } from '~/repositories';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
 import { NumberSeriesService } from '../../number-series/number-series.service';
+import { CalendarService } from '../../support/services/calendar.service';
 import { CheckInDto, CheckOutDto, SaveRouteDto, VisitFilterDto } from '../dto';
 import { distanceMeters, routeKpis, routeScheduled } from '../engagement.rules';
 
@@ -22,6 +23,7 @@ export class RouteService {
     private readonly stops: RouteStopRepo,
     private readonly visits: VisitRepo,
     private readonly numberSeries: NumberSeriesService,
+    private readonly calendars: CalendarService,
     private readonly i18n: I18nCustomService,
   ) {}
 
@@ -143,6 +145,7 @@ export class RouteService {
         stops,
         extraVisits: extra,
         openVisit,
+        locationHours: await this.calendars.workdaySpan(new Date()),
         planned: stops.length,
         visited: stops.filter(s => s.visit).length,
       },
@@ -178,6 +181,11 @@ export class RouteService {
     if (!customer) throw new NotFoundException(this.i18n.commonTranslate('customer_not_found'));
     const deviceAt = new Date(dto.deviceAt);
     const date = vnDate(deviceAt);
+    // QT-44: ngoài giờ làm thì không lưu vị trí, dù ứng dụng có gửi lên.
+    const span = await this.calendars.workdaySpan(deviceAt);
+    const offHours =
+      span !== undefined && !(span && deviceAt >= span.start && deviceAt <= span.end);
+    const { lat, lng } = offHours ? ({} as CheckInDto) : dto;
     const routes = await this.routes.find({
       where: { employeeId: user.employeeId, isActive: true, isDeleted: false },
       relations: { stops: true },
@@ -191,17 +199,12 @@ export class RouteService {
     const radius = route?.radiusMeters ?? routes[0]?.radiusMeters ?? 200;
     let distance: number | null = null;
     let setLocation = false;
-    if (dto.lat != null && dto.lng != null) {
+    if (lat != null && lng != null) {
       if (customer.latitude != null && customer.longitude != null)
-        distance = distanceMeters(
-          dto.lat,
-          dto.lng,
-          Number(customer.latitude),
-          Number(customer.longitude),
-        );
+        distance = distanceMeters(lat, lng, Number(customer.latitude), Number(customer.longitude));
       else if (dto.setCustomerLocation) setLocation = true;
     }
-    const abnormal = dto.lat == null || (distance != null && distance > radius);
+    const abnormal = (!offHours && lat == null) || (distance != null && distance > radius);
     const v = await this.visits.save(
       this.visits.create({
         employeeId: user.employeeId,
@@ -211,8 +214,8 @@ export class RouteService {
         planned: !!route,
         checkInAt: new Date(),
         checkInDeviceAt: deviceAt,
-        checkInLat: dto.lat,
-        checkInLng: dto.lng,
+        checkInLat: lat,
+        checkInLng: lng,
         distanceMeters: distance ?? undefined,
         abnormal,
         clientRef: dto.clientRef,
@@ -221,13 +224,17 @@ export class RouteService {
     );
     if (setLocation)
       await this.visits.manager.update(CustomerEntity, customer.id, {
-        latitude: dto.lat,
-        longitude: dto.lng,
+        latitude: lat,
+        longitude: lng,
         updatedBy: user.id,
       });
     return {
       message: this.i18n.commonTranslate(
-        abnormal ? 'visit_checked_in_abnormal' : 'visit_checked_in',
+        offHours
+          ? 'visit_checked_in_off_hours'
+          : abnormal
+            ? 'visit_checked_in_abnormal'
+            : 'visit_checked_in',
       ),
       data: {
         id: v.id,

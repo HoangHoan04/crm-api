@@ -61,6 +61,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       isAdmin: user.isAdmin,
       username: user.username,
       employeeId: user.employeeId,
+      customerId: user.customerId ?? undefined,
       employeeCode: employee?.code ?? null,
       employeeName: employee?.fullName ?? user.username,
       // Dùng làm người thao tác trong nhật ký

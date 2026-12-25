@@ -16,6 +16,7 @@ import {
   AssignOutletDto,
   CashMoveDto,
   CloseShiftDto,
+  CreatePortalAccountDto,
   CreatePosSaleDto,
   DistributorOrderFilterDto,
   DistributorReturnDto,
@@ -24,10 +25,13 @@ import {
   IngestOrderDto,
   MpOrderFilterDto,
   OpenShiftDto,
+  PortalPurchaseDto,
+  PortalSellOutDto,
   PosReturnDto,
   PosSaleFilterDto,
   QuoteDto,
   ReceiveReturnDto,
+  SaveBonusSchemeDto,
   SaveDistributorDto,
   SaveDistributorOrderDto,
   SaveItemMapDto,
@@ -41,9 +45,12 @@ import {
   StockReportQueryDto,
   UpdateDistributorDto,
   UpdatePosProfileDto,
+  VerifyOrdersDto,
 } from '../dto';
+import { DistributorBonusService } from '../services/distributor-bonus.service';
 import { DistributorService } from '../services/distributor.service';
 import { MarketplaceService } from '../services/marketplace.service';
+import { PortalService } from '../services/portal.service';
 import { PosProfileService, PosService } from '../services/pos.service';
 
 @UseGuards(JwtAuthGuard, PermissionGuard)
@@ -121,6 +128,10 @@ export class AdminPosSaleController {
     @CurrentUser() user: UserDto,
   ) {
     return this.service.quote(user, dto);
+  }
+  @DefGet('price-book', { summary: 'Bảng giá của quầy, giữ sẵn để bán khi mất mạng' })
+  priceBook(@CurrentUser() user: UserDto) {
+    return this.service.priceBook(user);
   }
   @DefPost('pagination') pagination(@Body() body: PaginationDto<PosSaleFilterDto>) {
     return this.service.salePagination(body);
@@ -339,7 +350,135 @@ export class AdminDistributorOrderController {
   }
 }
 
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('distributor-bonuses')
+export class AdminDistributorBonusController {
+  constructor(private readonly service: DistributorBonusService) {}
+  @DefPost('verify', { summary: 'Đánh dấu đơn bán ra đã kiểm chứng (QT-81)' })
+  verify(@Body() dto: VerifyOrdersDto, @CurrentUser() user: UserDto) {
+    return this.service.verify(user, dto.ids);
+  }
+  @DefGet('schemes') schemes() {
+    return this.service.schemes();
+  }
+  @DefPost('schemes') createScheme(@Body() dto: SaveBonusSchemeDto, @CurrentUser() user: UserDto) {
+    return this.service.saveScheme(user, dto);
+  }
+  @DefPatch('schemes/:id') updateScheme(
+    @Param('id') id: string,
+    @Body() dto: SaveBonusSchemeDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.saveScheme(user, dto, id);
+  }
+  @DefGet(':period') report(@Param('period') period: string) {
+    return this.service.report(period);
+  }
+  @DefPost(':period/lock', { summary: 'Chốt thưởng tháng' })
+  lock(@Param('period') period: string, @CurrentUser() user: UserDto) {
+    return this.service.lock(user, period);
+  }
+}
+
+/** Quản lý tài khoản cổng của một nhà phân phối (dành cho nhân viên công ty). */
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('distributor-accounts')
+export class AdminDistributorAccountController {
+  constructor(private readonly service: PortalService) {}
+  @DefGet(':customerId') list(@Param('customerId') id: string) {
+    return this.service.accounts(id);
+  }
+  @DefPost(':customerId') create(
+    @Param('customerId') id: string,
+    @Body() dto: CreatePortalAccountDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.createAccount(user, id, dto);
+  }
+  @DefPut(':userId/reset-password') reset(
+    @Param('userId') id: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.resetPassword(user, id);
+  }
+  @DefPut(':userId/toggle') toggle(@Param('userId') id: string, @CurrentUser() user: UserDto) {
+    return this.service.toggleAccount(user, id);
+  }
+}
+
+/** Cổng nhà phân phối: mọi truy vấn khóa theo nhà phân phối của tài khoản đang đăng nhập (QT-83). */
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('portal')
+export class PortalController {
+  constructor(private readonly service: PortalService) {}
+  @DefGet('me') me(@CurrentUser() user: UserDto) {
+    return this.service.me(user);
+  }
+  @DefGet('outlets') outlets(@CurrentUser() user: UserDto) {
+    return this.service.outlets(user);
+  }
+  @DefGet('catalog') catalog(@CurrentUser() user: UserDto) {
+    return this.service.catalog(user);
+  }
+  @DefGet('stock-report') stock(
+    @Query() q: StockReportQueryDto & { distributorId?: string },
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.stockReport(user, q);
+  }
+  @DefGet('replenishment', { summary: 'Đề xuất đơn nhập theo tốc độ bán ra' })
+  replenishment(@CurrentUser() user: UserDto, @Query('targetDays') days?: string) {
+    return this.service.replenishment(user, Number(days) || undefined);
+  }
+  @DefPost('sell-out/pagination') sellOut(
+    @Body() body: PaginationDto<DistributorOrderFilterDto>,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.sellOutPagination(user, body);
+  }
+  @DefPost('sell-out') createSellOut(@Body() dto: PortalSellOutDto, @CurrentUser() user: UserDto) {
+    return this.service.createSellOut(user, dto);
+  }
+  @DefGet('sell-out/:id') sellOutDetail(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.sellOutDetail(user, id);
+  }
+  @DefPut('sell-out/:id/confirm') confirm(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.sellOutAction(user, id, 'confirm');
+  }
+  @DefPut('sell-out/:id/deliver') deliver(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.sellOutAction(user, id, 'deliver');
+  }
+  @DefPut('sell-out/:id/cancel') cancel(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.sellOutAction(user, id, 'cancel');
+  }
+  @DefPost('sell-out/:id/return') returnGoods(
+    @Param('id') id: string,
+    @Body() dto: DistributorReturnDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.sellOutReturn(user, id, dto);
+  }
+  @DefPost('purchases/pagination') purchases(
+    @Body() body: PaginationDto<object>,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.purchases(user, body);
+  }
+  @DefPost('purchases') purchase(@Body() dto: PortalPurchaseDto, @CurrentUser() user: UserDto) {
+    return this.service.createPurchase(user, dto);
+  }
+  @DefPost('invoices/pagination') invoices(
+    @Body() body: PaginationDto<object>,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.invoices(user, body);
+  }
+}
+
 export const CHANNEL_CONTROLLERS = [
+  AdminDistributorBonusController,
+  AdminDistributorAccountController,
+  PortalController,
   AdminPosProfileController,
   AdminPosShiftController,
   AdminPosSaleController,

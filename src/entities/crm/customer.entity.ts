@@ -68,6 +68,10 @@ export class CustomerEntity extends PrimaryBaseEntity {
   industry?: string;
   @ApiPropertyOptional() @Column({ type: 'varchar', length: 500, nullable: true }) address?: string;
 
+  @ApiPropertyOptional({ description: 'Đã gộp vào hồ sơ này (QT-20)' })
+  @Column({ type: 'uuid', nullable: true })
+  mergedIntoId?: string;
+
   @ManyToOne(() => CustomerGroupEntity, { nullable: true })
   @JoinColumn({ name: 'customerGroupId' })
   customerGroup?: CustomerGroupEntity;

@@ -30,11 +30,22 @@ import {
   AdminTerritoryController,
 } from '../catalog/controllers/admin-catalog.controllers';
 import { CustomerModule } from '../customer';
-import { AdminCustomerController } from '../customer/controllers/admin-customer.controller';
+import {
+  AdminCustomerController,
+  AdminCustomerMergeController,
+} from '../customer/controllers/admin-customer.controller';
 import { LeadModule } from '../lead';
-import { AdminLeadController } from '../lead/controllers/admin-lead.controller';
+import { LEAD_CONTROLLERS } from '../lead/controllers/admin-lead.controller';
 import { OpportunityModule } from '../opportunity';
 import { AdminOpportunityController } from '../opportunity/controllers/admin-opportunity.controller';
+import { NotificationModule } from '../notification';
+import { AdminNotificationController } from '../notification/controllers/admin-notification.controller';
+import { AutomationModule } from '../automation';
+import { AUTOMATION_CONTROLLERS } from '../automation/controllers/admin-automation.controllers';
+import { CallCenterModule } from '../call-center';
+import { CALL_CONTROLLERS } from '../call-center/controllers/admin-call.controllers';
+import { WarrantyModule } from '../warranty';
+import { WARRANTY_CONTROLLERS } from '../warranty/controllers/admin-warranty.controllers';
 import { RoleModule } from '../role';
 import { SalesModule } from '../sales';
 import { SupportModule } from '../support';
@@ -61,7 +72,12 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     AdminTerritoryController,
     AdminSalesStageController,
     AdminCustomerController,
-    AdminLeadController,
+    ...LEAD_CONTROLLERS,
+    ...WARRANTY_CONTROLLERS,
+    ...CALL_CONTROLLERS,
+    ...AUTOMATION_CONTROLLERS,
+    AdminNotificationController,
+    AdminCustomerMergeController,
     AdminOpportunityController,
     ...SALES_CONTROLLERS,
     ...SUPPORT_CONTROLLERS,
@@ -87,6 +103,10 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     OpportunityModule,
     SalesModule,
     SupportModule,
+    NotificationModule,
+    WarrantyModule,
+    CallCenterModule,
+    AutomationModule,
     PrivacyModule,
     ChannelModule,
     FinanceModule,

@@ -1,13 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { v4 as uuidv4 } from 'uuid';
+import { SYSTEM_USER } from '~/common/helpers/system-user';
 import { PaginationDto, UserDto } from '~/dto';
 import { MessageLogRepo } from '~/repositories';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
 import { TicketService } from '../../support/services/ticket.service';
 import { CheckSendDto, MessageFilterDto, SendMessageDto } from '../dto';
 import { BlockReason, checkSend } from '../privacy.rules';
+import { extractUrls, withTrackedLinks } from '../tracked-links';
 import { ConsentService } from './consent.service';
 import { DncService } from './dnc.service';
+import { MessageProviderService } from './message-provider.service';
 import { SendingRuleService } from './sending-rule.service';
 import { SubjectInfo, SubjectService } from './subject.service';
 
@@ -17,15 +21,25 @@ export interface SendResult {
   address: string | null;
   sentLast24h: number;
   maxPer24h?: number;
+  messageId?: string;
+}
+
+export interface SendOptions {
+  subject?: string;
+  campaignId?: string;
+  enrollmentId?: string;
+  abTestId?: string;
+  variant?: string;
 }
 
 /**
  * Cổng gửi tin duy nhất: mọi tin (gửi lẻ hay chiến dịch) đều đi qua đây để
  * kiểm đồng ý, danh sách không quảng cáo, khiếu nại, khung giờ và số lần (QT-60), rồi ghi nhật ký.
- * Việc đẩy tin sang nhà cung cấp (SMS brandname, email, Zalo) nằm ở `deliver`; hiện ghi nhận là đã chuyển đi.
+ * Việc đẩy tin sang nhà cung cấp nằm ở MessageProviderService.
  */
 @Injectable()
 export class MessagingService {
+  private readonly logger = new Logger(MessagingService.name);
   constructor(
     private readonly logs: MessageLogRepo,
     private readonly subjects: SubjectService,
@@ -33,6 +47,7 @@ export class MessagingService {
     private readonly dnc: DncService,
     private readonly rules: SendingRuleService,
     private readonly tickets: TicketService,
+    private readonly provider: MessageProviderService,
     private readonly i18n: I18nCustomService,
   ) {}
 
@@ -84,38 +99,63 @@ export class MessagingService {
     return { data: { ...(await this.evaluate(s, dto.channel, dto.purpose)), subjectName: s.name } };
   }
 
-  /** Gửi một tin. Bị chặn vẫn ghi nhật ký kèm lý do. */
+  /** Gửi một tin. Bị chặn hay nhà cung cấp báo lỗi vẫn ghi nhật ký kèm lý do. */
   async sendTo(
     user: UserDto,
     s: SubjectInfo,
     channel: string,
     purpose: string,
     body: string,
-    campaignId?: string,
-  ) {
+    opts: SendOptions = {},
+  ): Promise<SendResult> {
     const now = new Date();
-    const r = await this.evaluate(s, channel, purpose, now);
-    const providerMessageId = r.allowed ? await this.deliver(channel, r.address!, body) : null;
+    const r: SendResult = await this.evaluate(s, channel, purpose, now);
+    const id = uuidv4();
+    let providerMessageId: string | null = null;
+    if (r.allowed) {
+      const base = (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '');
+      const marketing = purpose === 'marketing' && channel !== 'call';
+      const unsubscribeUrl = marketing && base ? `${base}/api/public/u/${id}` : undefined;
+      let text = marketing ? withTrackedLinks(body, base, id) : body;
+      // QT-10: tin quảng cáo nào cũng có đường từ chối.
+      if (unsubscribeUrl) text += `\n\nTừ chối nhận tin: ${unsubscribeUrl}`;
+      try {
+        providerMessageId = await this.provider.deliver(channel, {
+          id,
+          address: r.address!,
+          subject: opts.subject,
+          body: text,
+          unsubscribeUrl,
+        });
+      } catch (e) {
+        this.logger.warn(`Gửi ${channel} lỗi: ${(e as Error).message}`);
+        r.allowed = false;
+        r.reason = 'provider_error';
+      }
+    }
     await this.logs.insert({
+      ...opts,
+      id,
       channel,
       purpose,
       subjectType: s.type,
       subjectId: s.id,
       address: r.address,
-      campaignId,
       body,
       sentAt: now,
-      status: r.allowed ? 'sent' : 'blocked',
+      status: r.allowed ? 'sent' : r.reason === 'provider_error' ? 'failed' : 'blocked',
       blockReason: r.reason ?? null,
       providerMessageId,
       createdBy: user.id,
     } as any);
-    return r;
+    return { ...r, messageId: id };
   }
 
   async send(user: UserDto, dto: SendMessageDto) {
     const s = await this.subjects.get(dto.subjectType, dto.subjectId);
-    const r = await this.sendTo(user, s, dto.channel, dto.purpose, dto.body);
+    const r = await this.sendTo(user, s, dto.channel, dto.purpose, dto.body, {
+      subject: dto.subject,
+    });
     return {
       message: this.i18n.commonTranslate(
         r.allowed ? 'message_sent' : `message_blocked_${r.reason}`,
@@ -124,9 +164,30 @@ export class MessagingService {
     };
   }
 
-  /** Chỗ nối nhà cung cấp gửi tin. Trả về mã tin của nhà cung cấp. */
-  protected async deliver(_channel: string, _address: string, _body: string): Promise<string> {
-    return `local-${uuidv4()}`;
+  /** Khách bấm đường dẫn thứ n trong tin: ghi lần bấm đầu và trả địa chỉ thật. */
+  async click(messageId: string, index: number): Promise<string | null> {
+    if (!isUUID(messageId)) return null;
+    const m = await this.logs.findOne({ where: { id: messageId, status: 'sent' } });
+    const url = m ? extractUrls(m.body ?? '')[index] : undefined;
+    if (!m || !url) return null;
+    if (!m.clickedAt) await this.logs.update(m.id!, { clickedAt: new Date() });
+    return url;
+  }
+
+  /** Khách tự bấm từ chối trong tin: rút đồng ý đúng kênh đó ngay (QT-10). */
+  async unsubscribe(messageId: string): Promise<boolean> {
+    if (!isUUID(messageId)) return false;
+    const m = await this.logs.findOne({ where: { id: messageId } });
+    if (!m) return false;
+    await this.consents.revokeAll(
+      SYSTEM_USER,
+      m.subjectType,
+      m.subjectId,
+      m.channel === 'email' ? 'email_reply' : 'web_form',
+      `Bấm từ chối trong tin ${m.id}`,
+      m.channel,
+    );
+    return true;
   }
 
   async pagination(body: PaginationDto<MessageFilterDto>) {

@@ -75,6 +75,28 @@ import {
   TicketEntity,
   TicketPauseEntity,
   TicketCommentEntity,
+  UserDeviceEntity,
+  NotificationEntity,
+  CallCenterSettingEntity,
+  CallAgentEntity,
+  CallEntity,
+  CallRecordingLogEntity,
+  CallListEntity,
+  CallListItemEntity,
+  AutomationScenarioEntity,
+  AutomationVersionEntity,
+  AutomationEnrollmentEntity,
+  AutomationStepLogEntity,
+  AbTestEntity,
+  AttributionSettingEntity,
+  WebFormEntity,
+  LeadAssignmentRuleEntity,
+  LeadScoringRuleEntity,
+  CustomerMergeRequestEntity,
+  WarrantyEntity,
+  WarrantyClaimEntity,
+  DistributorBonusSchemeEntity,
+  DistributorBonusEntity,
 } from '~/entities';
 import { CustomRepository } from '~/typeorm';
 import { PrimaryRepo } from './primary.repo';
@@ -306,3 +328,69 @@ export class LoyaltyProgramRepo extends PrimaryRepo<LoyaltyProgramEntity> {}
 
 @CustomRepository(LoyaltyLedgerEntity)
 export class LoyaltyLedgerRepo extends PrimaryRepo<LoyaltyLedgerEntity> {}
+
+@CustomRepository(UserDeviceEntity)
+export class UserDeviceRepo extends PrimaryRepo<UserDeviceEntity> {}
+
+@CustomRepository(NotificationEntity)
+export class NotificationRepo extends PrimaryRepo<NotificationEntity> {}
+
+@CustomRepository(CallCenterSettingEntity)
+export class CallCenterSettingRepo extends PrimaryRepo<CallCenterSettingEntity> {}
+
+@CustomRepository(CallAgentEntity)
+export class CallAgentRepo extends PrimaryRepo<CallAgentEntity> {}
+
+@CustomRepository(CallEntity)
+export class CallRepo extends PrimaryRepo<CallEntity> {}
+
+@CustomRepository(CallRecordingLogEntity)
+export class CallRecordingLogRepo extends PrimaryRepo<CallRecordingLogEntity> {}
+
+@CustomRepository(CallListEntity)
+export class CallListRepo extends PrimaryRepo<CallListEntity> {}
+
+@CustomRepository(CallListItemEntity)
+export class CallListItemRepo extends PrimaryRepo<CallListItemEntity> {}
+
+@CustomRepository(AutomationScenarioEntity)
+export class AutomationScenarioRepo extends PrimaryRepo<AutomationScenarioEntity> {}
+
+@CustomRepository(AutomationVersionEntity)
+export class AutomationVersionRepo extends PrimaryRepo<AutomationVersionEntity> {}
+
+@CustomRepository(AutomationEnrollmentEntity)
+export class AutomationEnrollmentRepo extends PrimaryRepo<AutomationEnrollmentEntity> {}
+
+@CustomRepository(AutomationStepLogEntity)
+export class AutomationStepLogRepo extends PrimaryRepo<AutomationStepLogEntity> {}
+
+@CustomRepository(AbTestEntity)
+export class AbTestRepo extends PrimaryRepo<AbTestEntity> {}
+
+@CustomRepository(AttributionSettingEntity)
+export class AttributionSettingRepo extends PrimaryRepo<AttributionSettingEntity> {}
+
+@CustomRepository(WebFormEntity)
+export class WebFormRepo extends PrimaryRepo<WebFormEntity> {}
+
+@CustomRepository(LeadAssignmentRuleEntity)
+export class LeadAssignmentRuleRepo extends PrimaryRepo<LeadAssignmentRuleEntity> {}
+
+@CustomRepository(LeadScoringRuleEntity)
+export class LeadScoringRuleRepo extends PrimaryRepo<LeadScoringRuleEntity> {}
+
+@CustomRepository(CustomerMergeRequestEntity)
+export class CustomerMergeRequestRepo extends PrimaryRepo<CustomerMergeRequestEntity> {}
+
+@CustomRepository(WarrantyEntity)
+export class WarrantyRepo extends PrimaryRepo<WarrantyEntity> {}
+
+@CustomRepository(WarrantyClaimEntity)
+export class WarrantyClaimRepo extends PrimaryRepo<WarrantyClaimEntity> {}
+
+@CustomRepository(DistributorBonusSchemeEntity)
+export class DistributorBonusSchemeRepo extends PrimaryRepo<DistributorBonusSchemeEntity> {}
+
+@CustomRepository(DistributorBonusEntity)
+export class DistributorBonusRepo extends PrimaryRepo<DistributorBonusEntity> {}

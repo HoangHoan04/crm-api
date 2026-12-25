@@ -21,12 +21,16 @@ import {
   ReopenDto,
   UpdateOpportunityDto,
 } from '../dto';
+import { OpportunityPoolService } from '../opportunity-pool.service';
 import { OpportunityService } from '../opportunity.service';
 
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @DefController('opportunities')
 export class AdminOpportunityController {
-  constructor(private readonly service: OpportunityService) {}
+  constructor(
+    private readonly service: OpportunityService,
+    private readonly pool: OpportunityPoolService,
+  ) {}
 
   @DefPost('', { summary: 'Tạo cơ hội' })
   create(@Body() dto: CreateOpportunityDto, @CurrentUser() user: UserDto) {
@@ -41,6 +45,13 @@ export class AdminOpportunityController {
   @DefPost('forecast', { summary: 'Dự báo doanh số gia quyền theo tháng' })
   forecast(@Body() q: ForecastQueryDto) {
     return this.service.forecast(q);
+  }
+  @DefGet('pool', { summary: 'Bể cơ hội bị bỏ quên (QT-26)' }) poolList() {
+    return this.pool.list();
+  }
+  @DefPost(':id/claim', { summary: 'Nhận cơ hội từ bể chung' })
+  claim(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.pool.claim(user, id);
   }
   @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
     return this.service.findOne(id, user);

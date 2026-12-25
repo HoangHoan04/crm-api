@@ -17,9 +17,14 @@ import {
   DisqualifyLeadDto,
   LeadFilterDto,
   NurtureLeadDto,
+  SaveAssignmentRuleDto,
+  SaveScoringDto,
+  SaveWebFormDto,
   UpdateLeadDto,
 } from '../dto';
+import { LeadRulesService } from '../lead-rules.service';
 import { LeadService } from '../lead.service';
+import { WebFormService } from '../web-form.service';
 
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @DefController('leads')
@@ -73,3 +78,57 @@ export class AdminLeadController {
     return this.service.softDelete(user, id);
   }
 }
+
+/** Quy tắc phân người và chấm điểm (NV-02). */
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('lead-rules')
+export class AdminLeadRuleController {
+  constructor(private readonly service: LeadRulesService) {}
+  @DefGet('scoring') scoring() {
+    return this.service.listScoring();
+  }
+  @DefPut('scoring') saveScoring(@Body() dto: SaveScoringDto, @CurrentUser() user: UserDto) {
+    return this.service.saveScoring(user, dto);
+  }
+  @DefGet('assignment') assignment() {
+    return this.service.listAssignment();
+  }
+  @DefPost('assignment') create(@Body() dto: SaveAssignmentRuleDto, @CurrentUser() user: UserDto) {
+    return this.service.saveAssignment(user, dto);
+  }
+  @DefPatch('assignment/:id') update(
+    @Param('id') id: string,
+    @Body() dto: SaveAssignmentRuleDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.saveAssignment(user, dto, id);
+  }
+  @DefDelete('assignment/:id') remove(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.removeAssignment(user, id);
+  }
+}
+
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('web-forms')
+export class AdminWebFormController {
+  constructor(private readonly service: WebFormService) {}
+  @DefGet('') list() {
+    return this.service.list();
+  }
+  @DefPost('') create(@Body() dto: SaveWebFormDto, @CurrentUser() user: UserDto) {
+    return this.service.save(user, dto);
+  }
+  @DefPatch(':id') update(
+    @Param('id') id: string,
+    @Body() dto: SaveWebFormDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.save(user, dto, id);
+  }
+}
+
+export const LEAD_CONTROLLERS = [
+  AdminLeadController,
+  AdminLeadRuleController,
+  AdminWebFormController,
+];

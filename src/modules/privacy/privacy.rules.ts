@@ -23,10 +23,11 @@ export type BlockReason =
   | 'do_not_contact'
   | 'open_complaint'
   | 'outside_hours'
-  | 'limit_24h';
+  | 'limit_24h'
+  | 'provider_error';
 
 /** Chặn tạm thời: để chờ lượt sau. Còn lại là chặn hẳn với người này. */
-export const SOFT_BLOCKS: BlockReason[] = ['outside_hours', 'limit_24h'];
+export const SOFT_BLOCKS: BlockReason[] = ['outside_hours', 'limit_24h', 'provider_error'];
 
 export interface RuleWindow {
   maxPer24h: number;

@@ -42,14 +42,18 @@ export class AdminAuthController {
 
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @DefPost('update-password')
-  async updatePassword(@Body() info: UpdatePasswordDto, @CurrentUser() user: UserDto) {
-    return await this.service.updatePassword(info, user);
+  async updatePassword(
+    @Body() info: UpdatePasswordDto,
+    @CurrentUser() user: UserDto,
+    @Req() req: any,
+  ) {
+    return await this.service.updatePassword(info, user, req.headers['tokenid']);
   }
 
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @DefPost('pagination-user-token')
   async paginationUserToken(@CurrentUser() user: UserDto, @Body() body: PaginationDto<any>) {
-    return await this.service.paginationUserToken(body);
+    return await this.service.paginationUserToken(user, body);
   }
 
   @UseGuards(JwtAuthGuard, PermissionGuard)

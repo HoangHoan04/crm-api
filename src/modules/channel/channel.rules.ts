@@ -195,3 +195,28 @@ export function overlaps(
   const end = (x?: string | null) => x || '9999-12-31';
   return aFrom <= end(bTo) && bFrom <= end(aTo);
 }
+
+/** Đề xuất nhập (NV-14 bước 7): đủ bán số ngày mục tiêu, trừ hàng đang có và đang trên đường. */
+export function suggestReplenishment(p: {
+  netSellOut: number;
+  days: number;
+  stock: number;
+  inTransit: number;
+  targetDays: number;
+}): { perDay: number; suggested: number } {
+  const perDay = p.days > 0 ? Math.max(0, p.netSellOut) / p.days : 0;
+  const need = perDay * p.targetDays - p.stock - p.inTransit;
+  return { perDay: Math.round(perDay * 100) / 100, suggested: Math.max(0, Math.ceil(need - 1e-9)) };
+}
+
+/** Thưởng nhà phân phối: bậc có mức tối thiểu cao nhất mà bán ra đã kiểm chứng đạt tới (QT-81). */
+export function pickBonusScheme<T extends { minSellOut: number | string }>(
+  schemes: T[],
+  sellOut: number,
+): T | null {
+  return (
+    schemes
+      .filter(s => sellOut > 0 && sellOut >= Number(s.minSellOut))
+      .sort((a, b) => Number(b.minSellOut) - Number(a.minSellOut))[0] ?? null
+  );
+}

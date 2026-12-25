@@ -75,6 +75,12 @@ export class QuotationEntity extends PrimaryBaseEntity {
   @ApiProperty()
   @Column({ type: 'numeric', precision: 18, scale: 2, default: 0 })
   grandTotal: number;
+  @ApiProperty({ description: 'Số điểm khách đổi (QT-52)' })
+  @Column({ type: 'int', default: 0 })
+  redeemPoints: number;
+  @ApiProperty({ description: 'Tiền giảm do đổi điểm, trước thuế' })
+  @Column({ type: 'numeric', precision: 18, scale: 2, default: 0 })
+  redeemAmount: number;
   @ApiProperty({ description: 'Tổng giảm so với giá gốc (%), dùng để duyệt (QT-29)' })
   @Column({ type: 'numeric', precision: 7, scale: 4, default: 0 })
   totalDiscountPercent: number;

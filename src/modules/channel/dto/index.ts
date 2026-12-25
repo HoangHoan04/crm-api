@@ -11,9 +11,11 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
 import { CreateCatalogDto, UpdateCatalogDto } from '../../catalog/dto';
@@ -293,6 +295,11 @@ export class DistributorLineDto {
   @ApiProperty() @IsNumber() @Min(0) unitPrice: number;
 }
 export class SaveDistributorOrderDto {
+  @ApiPropertyOptional({ description: 'Mã chống trùng do máy tạo khi mất mạng' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  clientRef?: string;
   @ApiProperty() @IsUUID() distributorId: string;
   @ApiProperty() @IsUUID() outletId: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() orderDate?: string;
@@ -313,6 +320,8 @@ export class DistributorReturnDto {
   lines: ReturnLineDto[];
 }
 export class DistributorOrderFilterDto {
+  distributorIds?: string[];
+  @ApiPropertyOptional() unverified?: boolean;
   @ApiPropertyOptional() distributorId?: string;
   @ApiPropertyOptional() outletId?: string;
   @ApiPropertyOptional() employeeId?: string;
@@ -322,4 +331,57 @@ export class DistributorOrderFilterDto {
 export class StockReportQueryDto {
   @ApiProperty() @IsDateString() from: string;
   @ApiProperty() @IsDateString() to: string;
+}
+
+// ---------- Thưởng nhà phân phối (QT-81) ----------
+export class VerifyOrdersDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsUUID('4', { each: true })
+  ids: string[];
+}
+export class SaveBonusSchemeDto {
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(255) name: string;
+  @ApiProperty() @IsNumber() @Min(0) minSellOut: number;
+  @ApiProperty() @IsNumber() @Min(0) @Max(100) ratePercent: number;
+  @ApiProperty() @IsDateString() effectiveFrom: string;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() effectiveTo?: string;
+}
+
+// ---------- Cổng nhà phân phối (QT-83) ----------
+export class CreatePortalAccountDto {
+  @ApiProperty({ description: 'Tên đăng nhập' })
+  @IsString()
+  @MinLength(4)
+  @MaxLength(50)
+  @Matches(/^[a-zA-Z0-9._-]+$/)
+  username: string;
+}
+export class PortalSellOutDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) clientRef?: string;
+  @ApiProperty() @IsUUID() outletId: string;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() orderDate?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) note?: string;
+  @ApiProperty({ type: [DistributorLineDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => DistributorLineDto)
+  lines: DistributorLineDto[];
+}
+export class PortalPurchaseLineDto {
+  @ApiProperty() @IsUUID() productId: string;
+  @ApiProperty() @IsNumber() @Min(0.001) qty: number;
+}
+export class PortalPurchaseDto {
+  @ApiPropertyOptional() @IsOptional() @IsDateString() expectedDeliveryDate?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) shipToAddress?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) note?: string;
+  @ApiProperty({ type: [PortalPurchaseLineDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => PortalPurchaseLineDto)
+  lines: PortalPurchaseLineDto[];
 }

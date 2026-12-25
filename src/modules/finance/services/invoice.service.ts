@@ -5,7 +5,7 @@ import { DefTransaction } from '~/common/core/decorator';
 import { getRoleCodes } from '~/common/helpers/role.helper';
 import { applyScope } from '~/common/helpers/scope.helper';
 import { PaginationDto, UserDto } from '~/dto';
-import { PaymentTermEntity } from '~/entities';
+import { CustomerEntity, PaymentTermEntity } from '~/entities';
 import {
   CollectionNoteRepo,
   InvoiceLineRepo,
@@ -116,23 +116,28 @@ export class InvoiceService extends FinanceBase {
     return i;
   }
 
-  /** Kế toán ghi số hóa đơn điện tử; tính hạn thanh toán; gắn tiền cọc của đơn. */
-  @DefTransaction()
   /** Ghi số, hủy đề nghị, chạy nhắc nợ: chỉ kế toán công nợ, giám đốc hoặc quản trị. */
   private async assertAccountant(user: UserDto) {
     if (user.isAdmin) return;
     const roles = await getRoleCodes(this.repo.manager, user.id);
-    if (!['KE_TOAN_CONG_NO', 'GIAM_DOC'].some(r => roles.has(r))) this.err('invoice_accountant_only');
+    if (!['KE_TOAN_CONG_NO', 'GIAM_DOC'].some(r => roles.has(r)))
+      this.err('invoice_accountant_only');
   }
 
   assertAccountantPublic(user: UserDto) {
     return this.assertAccountant(user);
   }
 
+  /** Kế toán ghi số hóa đơn điện tử; tính hạn thanh toán; gắn tiền cọc của đơn. */
+  @DefTransaction()
   async issue(user: UserDto, id: string, dto: IssueInvoiceDto) {
     await this.assertAccountant(user);
     const i = await this.getOrFail(id);
     if (i.status !== 'requested') this.err('invoice_bad_status');
+    // QT-18: hóa đơn cho công ty phải có mã số thuế và địa chỉ.
+    const buyer = await this.repo.manager.findOne(CustomerEntity, { where: { id: i.customerId } });
+    if (buyer?.customerType === 'company' && (!buyer.taxCode || !buyer.address))
+      this.err('invoice_buyer_info_missing');
     const dup = await this.repo
       .createQueryBuilder('x')
       .where(
@@ -153,13 +158,12 @@ export class InvoiceService extends FinanceBase {
           deliveryDate: i.deliveryDate,
         });
     }
-    const status = i.kind === 'credit_note' ? 'issued' : 'issued';
     await this.repo.update(id, {
       invoiceNo: dto.invoiceNo,
       invoiceSymbol: dto.invoiceSymbol,
       invoiceDate: dto.invoiceDate,
       dueDate,
-      status,
+      status: 'issued',
       updatedBy: user.id,
     });
     if (i.kind === 'invoice' && i.salesOrderId) {
@@ -435,6 +439,7 @@ export class InvoiceService extends FinanceBase {
             'email',
             'service',
             `Kính gửi ${s.name}: hóa đơn ${i.invoiceNo ?? i.code} số tiền ${left.toLocaleString('vi-VN')} đ đến hạn ngày ${i.dueDate}. Xin cảm ơn.`,
+            { subject: `Nhắc hạn thanh toán hóa đơn ${i.invoiceNo ?? i.code}` },
           );
         await this.notes.insert({
           customerId: i.customerId,

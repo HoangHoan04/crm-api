@@ -76,6 +76,12 @@ export class SalesOrderEntity extends PrimaryBaseEntity {
   @ApiProperty()
   @Column({ type: 'numeric', precision: 18, scale: 2, default: 0 })
   depositAmount: number;
+  @ApiProperty({ description: 'Số điểm khách đổi (QT-52)' })
+  @Column({ type: 'int', default: 0 })
+  redeemPoints: number;
+  @ApiProperty({ description: 'Tiền giảm do đổi điểm, trước thuế' })
+  @Column({ type: 'numeric', precision: 18, scale: 2, default: 0 })
+  redeemAmount: number;
   @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) confirmedAt?: Date;
   @ApiPropertyOptional()
   @Column({ type: 'varchar', length: 500, nullable: true })

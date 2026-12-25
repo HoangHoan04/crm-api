@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { IsNull } from 'typeorm';
 import { Cron } from '@nestjs/schedule';
 import { DefTransaction } from '~/common/core/decorator';
 import { BusinessException } from '~/common/systems/exceptions';
@@ -6,7 +7,7 @@ import { PaginationDto, UserDto } from '~/dto';
 import { LoyaltyLedgerRepo, LoyaltyProgramRepo } from '~/repositories';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
 import { AdjustPointsDto, SaveProgramDto } from '../dto';
-import { consumeFifo, pointsFor } from '../engagement.rules';
+import { capRedeem, consumeFifo, planRefund, pointsFor } from '../engagement.rules';
 
 const vnDate = (d = new Date()) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(d);
@@ -36,9 +37,12 @@ export class LoyaltyService {
   async activeProgram(date = vnDate()) {
     return this.programs
       .createQueryBuilder('p')
-      .where('p."isDeleted" = false AND p."isActive" = true AND p."effectiveFrom" <= :d', {
-        d: date,
-      })
+      .where(
+        'p."isDeleted" = false AND p."isActive" = true AND p."effectiveFrom" <= :d AND (p."effectiveTo" IS NULL OR p."effectiveTo" >= :d)',
+        {
+          d: date,
+        },
+      )
       .orderBy('p.effectiveFrom', 'DESC')
       .getOne();
   }
@@ -52,6 +56,7 @@ export class LoyaltyService {
     };
   }
 
+  @DefTransaction()
   async saveProgram(user: UserDto, dto: SaveProgramDto, id?: string) {
     if (id) await this.programs.update(id, { ...dto, updatedBy: user.id });
     else {
@@ -77,7 +82,7 @@ export class LoyaltyService {
     const p = await this.activeProgram();
     if (!p) return 0;
     const exists = await this.ledger.count({
-      where: { refType, refId, entryType: 'earn', isDeleted: false },
+      where: { refType, refId, entryType: 'earn', reversedAt: IsNull(), isDeleted: false },
     });
     if (exists) return 0;
     const points = pointsFor(preTaxAmount, Number(p.amountPerPoint));
@@ -98,6 +103,7 @@ export class LoyaltyService {
   }
 
   /** Trả hàng: trừ điểm tương ứng phần tiền trả lại (trừ vào lô còn điểm, gần hết hạn trước). */
+  @DefTransaction()
   async reverse(
     customerId: string,
     preTaxAmount: number,
@@ -109,10 +115,10 @@ export class LoyaltyService {
     if (!p) return 0;
     const want = pointsFor(preTaxAmount, Number(p.amountPerPoint));
     if (want <= 0) return 0;
-    const lots = await this.openLots(customerId);
+    const lots = await this.openLots(customerId, true);
     const available = lots.reduce((s, l) => s + l.remaining, 0);
     const pts = Math.min(want, available);
-    if (pts > 0) await this.consume(lots, pts);
+    const lotsUsed = pts > 0 ? await this.consume(lots, pts) : [];
     await this.ledger.insert({
       customerId,
       programId: p.id,
@@ -121,20 +127,23 @@ export class LoyaltyService {
       refType,
       refId,
       note,
+      lotsUsed,
       createdBy: SYSTEM,
     } as any);
     return want;
   }
 
-  private async openLots(customerId: string) {
-    const rows = await this.ledger
+  /** Lô còn điểm; `lock` khóa dòng để hai giao dịch không tiêu cùng một điểm. */
+  private async openLots(customerId: string, lock = false) {
+    const qb = this.ledger
       .createQueryBuilder('l')
       .where(
         `l."customerId" = :c AND l."entryType" IN ('earn','adjust') AND l."remainingPoints" > 0 AND l."isDeleted" = false`,
         { c: customerId },
       )
-      .andWhere('(l."expiresAt" IS NULL OR l."expiresAt" >= :d)', { d: vnDate() })
-      .getMany();
+      .andWhere('(l."expiresAt" IS NULL OR l."expiresAt" >= :d)', { d: vnDate() });
+    if (lock) qb.setLock('pessimistic_write').orderBy('l.id');
+    const rows = await qb.getMany();
     return rows.map(r => ({
       id: r.id,
       remaining: r.remainingPoints,
@@ -146,8 +155,9 @@ export class LoyaltyService {
     lots: { id: string; remaining: number; expiresAt: string | null }[],
     points: number,
   ) {
-    for (const t of consumeFifo(lots, points))
-      await this.ledger.decrement({ id: t.id }, 'remainingPoints', t.points);
+    const used = consumeFifo(lots, points);
+    for (const t of used) await this.ledger.decrement({ id: t.id }, 'remainingPoints', t.points);
+    return used;
   }
 
   async balance(customerId: string) {
@@ -165,14 +175,27 @@ export class LoyaltyService {
     };
   }
 
-  /** Đổi điểm thành giảm giá; trả về số tiền giảm (QT-52). */
+  /**
+   * Tính tiền giảm khi khách muốn đổi điểm, chưa trừ điểm. Tiền giảm không vượt tiền hàng;
+   * điểm thừa so với tiền hàng không bị trừ.
+   */
+  async quoteRedeem(customerId: string, points: number | undefined, maxAmount: number) {
+    if (!points || points <= 0) return { points: 0, amount: 0 };
+    const b = await this.balance(customerId);
+    if (!b.pointValue) this.err('loyalty_no_program');
+    if (b.points < points) this.err('loyalty_not_enough_points');
+    return capRedeem(points, b.pointValue, maxAmount);
+  }
+
+  /** Trừ điểm đã đổi; trả về số tiền giảm (QT-52). */
   @DefTransaction()
-  async redeem(customerId: string, points: number, refType: string, refId: string) {
+  async redeem(customerId: string, points: number, refType: string, refId: string, note?: string) {
     const p = await this.activeProgram();
     if (!p) this.err('loyalty_no_program');
-    const lots = await this.openLots(customerId);
+    const lots = await this.openLots(customerId, true);
+    let lotsUsed: { id: string; points: number }[] = [];
     try {
-      await this.consume(lots, points);
+      lotsUsed = await this.consume(lots, points);
     } catch {
       this.err('loyalty_not_enough_points');
     }
@@ -183,11 +206,72 @@ export class LoyaltyService {
       points: -points,
       refType,
       refId,
+      note,
+      lotsUsed,
       createdBy: SYSTEM,
     } as any);
     return points * Number(p!.pointValue);
   }
 
+  /** Hoàn điểm đã đổi (hoặc đã trừ do trả hàng) về đúng lô cũ, giữ nguyên hạn dùng; không hoàn quá số đã đổi. */
+  @DefTransaction()
+  async refund(customerId: string, points: number, refType: string, refId: string, note?: string) {
+    const rows = await this.ledger.find({
+      where: { customerId, refType, refId, isDeleted: false },
+      order: { createdDate: 'ASC' },
+    });
+    const taken = rows.filter(r => r.points < 0 && r.lotsUsed?.length);
+    const used = taken.flatMap(r => r.lotsUsed!);
+    const back = rows.filter(r => r.entryType === 'refund').reduce((s, r) => s + r.points, 0);
+    const give = planRefund(used, back, points);
+    const total = give.reduce((s, g) => s + g.points, 0);
+    if (!total) return 0;
+    for (const g of give) await this.ledger.increment({ id: g.id }, 'remainingPoints', g.points);
+    await this.ledger.insert({
+      customerId,
+      programId: taken[0].programId,
+      entryType: 'refund',
+      points: total,
+      refType,
+      refId,
+      note,
+      createdBy: SYSTEM,
+    } as any);
+    return total;
+  }
+
+  /** Hủy điểm đã tích cho một chứng từ (hủy phiếu thu, hủy hóa đơn quầy). Sau này đủ điều kiện thì tích lại được. */
+  @DefTransaction()
+  async unearn(refType: string, refId: string, note?: string) {
+    const e = await this.ledger.findOne({
+      where: { refType, refId, entryType: 'earn', reversedAt: IsNull(), isDeleted: false },
+    });
+    if (!e) return 0;
+    const lots = await this.openLots(e.customerId, true);
+    const own = lots.find(l => l.id === e.id)?.remaining ?? 0;
+    // Trừ lô của chính chứng từ trước; phần khách đã tiêu thì trừ sang lô khác nếu còn.
+    if (own) await this.ledger.decrement({ id: e.id }, 'remainingPoints', own);
+    const others = lots.filter(l => l.id !== e.id);
+    const rest = Math.min(
+      e.points - own,
+      others.reduce((s, l) => s + l.remaining, 0),
+    );
+    if (rest > 0) await this.consume(others, rest);
+    await this.ledger.update(e.id, { reversedAt: new Date() });
+    await this.ledger.insert({
+      customerId: e.customerId,
+      programId: e.programId,
+      entryType: 'reverse',
+      points: -e.points,
+      refType,
+      refId,
+      note,
+      createdBy: SYSTEM,
+    } as any);
+    return e.points;
+  }
+
+  @DefTransaction()
   async adjust(user: UserDto, dto: AdjustPointsDto) {
     const p = await this.activeProgram();
     if (!p) this.err('loyalty_no_program');
@@ -203,7 +287,7 @@ export class LoyaltyService {
         createdBy: user.id,
       } as any);
     else {
-      const lots = await this.openLots(dto.customerId);
+      const lots = await this.openLots(dto.customerId, true);
       try {
         await this.consume(lots, -dto.points);
       } catch {

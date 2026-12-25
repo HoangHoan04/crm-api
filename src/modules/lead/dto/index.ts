@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
   IsDateString,
   IsEmail,
   IsIn,
@@ -15,6 +18,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { LEAD_SIGNALS } from '../lead.rules';
 import { CreateContactDto, CreateCustomerDto } from '../../customer/dto';
 
 export const LEAD_STATUSES = [
@@ -26,6 +30,13 @@ export const LEAD_STATUSES = [
   'converted',
 ];
 export const LEAD_RATINGS = ['hot', 'warm', 'cold'];
+
+export class BantDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) budget?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) authority?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) need?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) timeline?: string;
+}
 
 export class CreateLeadDto {
   @ApiProperty() @IsNotEmpty() @IsString() @MaxLength(255) fullName: string;
@@ -44,6 +55,22 @@ export class CreateLeadDto {
   ownerEmployeeId?: string;
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) @Max(100) score?: number;
   @ApiPropertyOptional({ enum: LEAD_RATINGS }) @IsOptional() @IsIn(LEAD_RATINGS) rating?: string;
+  @ApiPropertyOptional({ enum: LEAD_SIGNALS, isArray: true, description: 'Dấu hiệu chấm điểm' })
+  @IsOptional()
+  @IsArray()
+  @IsIn(LEAD_SIGNALS as any, { each: true })
+  signals?: string[];
+  @ApiPropertyOptional({ type: BantDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BantDto)
+  bant?: BantDto;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() territoryId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() productId?: string;
+  @ApiPropertyOptional({ description: 'Phân người theo quy tắc thay vì giao cho người tạo' })
+  @IsOptional()
+  @IsBoolean()
+  autoAssign?: boolean;
 }
 
 export class UpdateLeadDto {
@@ -57,6 +84,18 @@ export class UpdateLeadDto {
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) expectedAmount?: number;
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) @Max(100) score?: number;
   @ApiPropertyOptional({ enum: LEAD_RATINGS }) @IsOptional() @IsIn(LEAD_RATINGS) rating?: string;
+  @ApiPropertyOptional({ enum: LEAD_SIGNALS, isArray: true, description: 'Dấu hiệu chấm điểm' })
+  @IsOptional()
+  @IsArray()
+  @IsIn(LEAD_SIGNALS as any, { each: true })
+  signals?: string[];
+  @ApiPropertyOptional({ type: BantDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BantDto)
+  bant?: BantDto;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() territoryId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() productId?: string;
 }
 
 export class AssignLeadDto {
@@ -121,4 +160,62 @@ export class LeadFilterDto {
   @ApiPropertyOptional() rating?: string;
   @ApiPropertyOptional({ description: 'Chỉ lấy tiềm năng đã quá hạn liên hệ lần đầu' })
   overdueFirstContact?: boolean;
+}
+
+export class ScoringRuleDto {
+  @ApiProperty({ enum: LEAD_SIGNALS }) @IsIn(LEAD_SIGNALS as any) signal: string;
+  @ApiProperty() @IsInt() @Min(-100) @Max(100) points: number;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
+}
+export class SaveScoringDto {
+  @ApiProperty({ type: [ScoringRuleDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => ScoringRuleDto)
+  rules: ScoringRuleDto[];
+}
+export class SaveAssignmentRuleDto {
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(255) name: string;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) priority?: number;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() leadSourceId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() territoryId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() productId?: string;
+  @ApiProperty({ enum: ['round_robin', 'least_busy'] })
+  @IsIn(['round_robin', 'least_busy'])
+  method: string;
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsUUID('4', { each: true })
+  employeeIds: string[];
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
+}
+export class SaveWebFormDto {
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(255) name: string;
+  @ApiProperty() @IsUUID() leadSourceId: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() campaignId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) consentText?: string;
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsIn(['sms', 'call', 'email', 'zalo'], { each: true })
+  consentChannels?: string[];
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
+}
+export class SubmitWebFormDto {
+  @ApiProperty() @IsNotEmpty() @IsString() @MaxLength(255) fullName: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(255) companyName?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(255) jobTitle?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20) phone?: string;
+  @ApiPropertyOptional() @IsOptional() @IsEmail() email?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) need?: string;
+  @ApiPropertyOptional({ description: 'Khách tự tích ô đồng ý nhận quảng cáo' })
+  @IsOptional()
+  @IsBoolean()
+  consent?: boolean;
+  @ApiPropertyOptional({ description: 'Ô bẫy, người thật không thấy' })
+  @IsOptional()
+  @IsString()
+  website?: string;
 }

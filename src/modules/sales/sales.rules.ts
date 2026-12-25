@@ -32,6 +32,7 @@ export interface DocTotals {
   lineDiscountAmount: number;
   orderDiscountPercent: number;
   orderDiscountAmount: number;
+  redeemAmount: number;
   netAmount: number;
   taxAmount: number;
   grandTotal: number;
@@ -44,9 +45,14 @@ export interface DocTotals {
  * Tính báo giá/đơn hàng:
  * gộp = SL × giá gốc → trừ chiết khấu dòng → chiết khấu đơn tính trên tổng sau chiết khấu dòng
  * và phân bổ về từng dòng theo tỷ lệ (dòng cuối nhận phần lẻ) → thuế tính trên từng dòng.
- * Tổng chiết khấu % = (chiết khấu dòng + chiết khấu đơn) / tổng gộp — dùng để duyệt (QT-29).
+ * Tiền đổi điểm là giảm giá (QT-52): phân bổ về dòng cùng chiết khấu đơn, trước thuế, tính vào tổng chiết khấu.
+ * Tổng chiết khấu % = (chiết khấu dòng + chiết khấu đơn + đổi điểm) / tổng gộp — dùng để duyệt (QT-29).
  */
-export function computeDocument(inputs: LineInput[], orderDiscountPercent = 0): DocTotals {
+export function computeDocument(
+  inputs: LineInput[],
+  orderDiscountPercent = 0,
+  redeem = 0,
+): DocTotals {
   const pre = inputs.map(l => {
     const pct = Number(l.lineDiscountPercent || 0);
     const grossAmount = round2(Number(l.qty) * Number(l.listPrice));
@@ -61,14 +67,16 @@ export function computeDocument(inputs: LineInput[], orderDiscountPercent = 0): 
   });
   const sumLineAmount = round2(pre.reduce((s, l) => s + l.lineAmount, 0));
   const orderDiscountAmount = round2((sumLineAmount * Number(orderDiscountPercent || 0)) / 100);
+  const redeemAmount = round2(
+    Math.min(Math.max(Number(redeem) || 0, 0), round2(sumLineAmount - orderDiscountAmount)),
+  );
+  const toAllocate = round2(orderDiscountAmount + redeemAmount);
 
   let allocatedSoFar = 0;
   const lines: LineResult[] = pre.map((l, i) => {
     const isLast = i === pre.length - 1;
-    const share = sumLineAmount > 0 ? (l.lineAmount / sumLineAmount) * orderDiscountAmount : 0;
-    const allocatedOrderDiscount = isLast
-      ? round2(orderDiscountAmount - allocatedSoFar)
-      : round2(share);
+    const share = sumLineAmount > 0 ? (l.lineAmount / sumLineAmount) * toAllocate : 0;
+    const allocatedOrderDiscount = isLast ? round2(toAllocate - allocatedSoFar) : round2(share);
     allocatedSoFar = round2(allocatedSoFar + allocatedOrderDiscount);
     const netAmount = round2(l.lineAmount - allocatedOrderDiscount);
     const taxAmount = round2((netAmount * Number(l.taxRate)) / 100);
@@ -88,7 +96,7 @@ export function computeDocument(inputs: LineInput[], orderDiscountPercent = 0): 
       : null;
   const totalDiscountPercent =
     grossAmount > 0
-      ? Math.round(((lineDiscountAmount + orderDiscountAmount) / grossAmount) * 100 * 10000) / 10000
+      ? Math.round(((lineDiscountAmount + toAllocate) / grossAmount) * 100 * 10000) / 10000
       : 0;
 
   return {
@@ -97,6 +105,7 @@ export function computeDocument(inputs: LineInput[], orderDiscountPercent = 0): 
     lineDiscountAmount,
     orderDiscountPercent: Number(orderDiscountPercent || 0),
     orderDiscountAmount,
+    redeemAmount,
     netAmount,
     taxAmount,
     grandTotal: round2(netAmount + taxAmount),
@@ -176,6 +185,21 @@ export function deliveryStatusOf(
   const any = lines.some(l => Number(l.deliveredQty) > 0);
   const all = lines.length > 0 && lines.every(l => Number(l.deliveredQty) >= Number(l.qty));
   return all ? 'full' : any ? 'partial' : 'none';
+}
+
+/** Tỷ lệ tiền hàng chưa giao của đơn (0..1), dùng để hoàn điểm khi đóng phần còn lại. */
+export function undeliveredShare(
+  lines: { qty: number; deliveredQty: number; netAmount: number }[],
+): number {
+  const total = lines.reduce((s, l) => s + Number(l.netAmount), 0);
+  if (!(total > 0)) return 0;
+  const left = lines.reduce(
+    (s, l) =>
+      s +
+      (Number(l.netAmount) * Math.max(0, Number(l.qty) - Number(l.deliveredQty))) / Number(l.qty),
+    0,
+  );
+  return left / total;
 }
 
 /** Chuyển trạng thái báo giá hợp lệ. */

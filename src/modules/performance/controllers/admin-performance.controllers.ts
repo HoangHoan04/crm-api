@@ -103,7 +103,7 @@ export class AdminCommissionController {
     return this.service.approve(user, dto.period);
   }
   @DefGet('export/:period') export(@Param('period') period: string) {
-    return this.service.exportCsv(period);
+    return this.service.exportExcel(period);
   }
 }
 

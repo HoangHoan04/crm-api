@@ -230,6 +230,21 @@ export class SalesReturnService extends FinanceBase {
       r.id,
       `Trả hàng ${r.code}`,
     );
+    // Hàng trả đã giảm giá bằng điểm thì hoàn điểm theo tỷ lệ tiền hàng trả lại.
+    if (r.salesOrderId) {
+      const [so] = await this.invoices.query(
+        `SELECT "redeemPoints", "netAmount" FROM sales_orders WHERE id = $1`,
+        [r.salesOrderId],
+      );
+      if (so?.redeemPoints > 0 && Number(so.netAmount) > 0)
+        await this.loyalty.refund(
+          r.customerId,
+          Math.floor((so.redeemPoints * Number(r.subtotal)) / Number(so.netAmount)),
+          'sales_order',
+          r.salesOrderId,
+          `Trả hàng ${r.code}`,
+        );
+    }
     await this.log(
       user,
       'SalesReturnEntity',

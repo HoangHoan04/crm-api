@@ -1,4 +1,6 @@
 import {
+  DEFAULT_WEEKLY_HOURS,
+  workdaySpan,
   addBusinessMinutes,
   businessMinutesBetween,
   canReopen,
@@ -129,4 +131,21 @@ describe('validateWeeklyHours', () => {
   it('sai định dạng', () =>
     expect(validateWeeklyHours({ '1': [['8h', '17:00']] })).toBe('weekly_hours_invalid_time'));
   it('sai thứ', () => expect(validateWeeklyHours({ '7': [] })).toBe('weekly_hours_invalid_day'));
+});
+
+describe('Khung giờ làm trong ngày (QT-44)', () => {
+  const cal = {
+    timezone: 'Asia/Ho_Chi_Minh',
+    weeklyHours: DEFAULT_WEEKLY_HOURS,
+    holidays: ['2026-12-24'],
+  };
+  it('gồm cả nghỉ trưa, bỏ ngày nghỉ', () => {
+    const d = workdaySpan(new Date('2026-12-25T05:30:00Z'), cal)!;
+    expect([d.start.toISOString(), d.end.toISOString()]).toEqual([
+      '2026-12-25T01:00:00.000Z',
+      '2026-12-25T10:00:00.000Z',
+    ]);
+    expect(workdaySpan(new Date('2026-12-24T05:30:00Z'), cal)).toBeNull();
+    expect(workdaySpan(new Date('2026-12-27T05:30:00Z'), cal)).toBeNull();
+  });
 });

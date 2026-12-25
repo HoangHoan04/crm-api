@@ -243,6 +243,9 @@ export class PaymentService extends FinanceBase {
         deletedAt: new Date(),
         deletedBy: user.id,
       });
+      // Đơn không còn thu đủ thì hủy điểm đã tích (QT-50); thu lại đủ sẽ tích lại.
+      if (inv.salesOrderId)
+        await this.loyalty.unearn('sales_order', inv.salesOrderId, `Hủy phiếu thu ${p.code}`);
     }
     await this.repo.update(id, {
       status: 'cancelled',

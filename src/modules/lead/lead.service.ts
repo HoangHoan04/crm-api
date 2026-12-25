@@ -7,11 +7,11 @@ import { BaseEnum } from '~/common/enums';
 import { normalizeEmail, normalizePhone, SuccessResponse } from '~/common/helpers';
 import { BusinessException } from '~/common/systems/exceptions';
 import { PaginationDto, UserDto } from '~/dto';
-import { LeadEntity } from '~/entities';
+import { ContactEntity, LeadEntity } from '~/entities';
 import { LeadRepo, ReasonCodeRepo } from '~/repositories';
 import { UnaccentILike } from '~/typeorm/custom-operator';
 import { ActionLogService } from '../action-log/action-log.service';
-import { CustomerService } from '../customer/customer.service';
+import { CustomerService, DuplicateMatch } from '../customer/customer.service';
 import { I18nCustomService } from '../i18n-custom-module/i18n.service';
 import { NumberSeriesService } from '../number-series/number-series.service';
 import { OpportunityService } from '../opportunity/opportunity.service';
@@ -24,6 +24,8 @@ import {
   NurtureLeadDto,
   UpdateLeadDto,
 } from './dto';
+import { NotificationService } from '../notification/services/notification.service';
+import { LeadRulesService } from './lead-rules.service';
 import { canTransition, firstContactDue } from './lead.rules';
 
 @Injectable()
@@ -38,6 +40,8 @@ export class LeadService {
     private readonly numberSeries: NumberSeriesService,
     private readonly i18n: I18nCustomService,
     private readonly actionLogService: ActionLogService,
+    private readonly rules: LeadRulesService,
+    private readonly notices: NotificationService,
   ) {}
 
   private async log(
@@ -76,13 +80,46 @@ export class LeadService {
     }
   }
 
+  private async noticeOwner(user: UserDto, lead: LeadEntity, employeeId?: string | null) {
+    await this.notices.toEmployees(
+      [employeeId],
+      {
+        kind: 'lead',
+        title: `Tiềm năng mới: ${lead.fullName}`,
+        body: `${lead.code}${lead.companyName ? `, ${lead.companyName}` : ''}`,
+        refType: 'lead',
+        refId: lead.id,
+      },
+      user.id,
+    );
+  }
+
+  /** Khách hàng trùng (trực tiếp hoặc qua người liên hệ); trùng nhiều khách thì để người dùng chọn. */
+  private async matchedCustomer(duplicates: DuplicateMatch[]): Promise<string | null> {
+    const ids = new Set(duplicates.filter(d => d.source === 'customer').map(d => d.id));
+    const contacts = duplicates.filter(d => d.source === 'contact').map(d => d.id);
+    if (contacts.length) {
+      const rows = await this.repo.manager.find(ContactEntity, { where: { id: In(contacts) } });
+      rows.forEach(c => c.customerId && ids.add(c.customerId));
+    }
+    return ids.size === 1 ? [...ids][0] : null;
+  }
+
   @DefTransaction()
   async create(dto: CreateLeadDto, user: UserDto) {
     const duplicates = await this.customerService.findDuplicates(dto);
-    const ownerEmployeeId = dto.ownerEmployeeId || user.employeeId || null;
+    const { autoAssign, score, rating, ...rest } = dto;
+    const ownerEmployeeId =
+      dto.ownerEmployeeId ||
+      (autoAssign ? await this.rules.pick(dto) : null) ||
+      user.employeeId ||
+      null;
     const now = new Date();
+    const signals = dto.signals ?? [];
+    const bonusScore = score != null ? await this.rules.bonusFor(score, signals) : 0;
+    const scored = await this.rules.evaluate(signals, bonusScore);
     const lead = this.repo.create({
-      ...dto,
+      ...rest,
       id: uuidv4(),
       code: await this.numberSeries.next('lead'),
       ownerEmployeeId,
@@ -90,11 +127,18 @@ export class LeadService {
       email: normalizeEmail(dto.email),
       taxCode: dto.taxCode?.trim() || null,
       status: 'new',
+      signals,
+      bonusScore,
+      ...scored,
+      rating: rating ?? scored.rating,
+      // QT-12, QT-17: trùng khách cũ thì ghi lại để khi chuyển đổi gắn vào khách đó.
+      matchedCustomerId: await this.matchedCustomer(duplicates),
       firstContactDueAt: ownerEmployeeId ? firstContactDue(now, this.firstContactHours) : null,
       createdBy: user.id,
     });
     await this.repo.insert(lead);
     await this.log(user, lead, 'CREATE', 'Tạo tiềm năng', {}, lead);
+    await this.noticeOwner(user, lead, ownerEmployeeId);
     return {
       message: this.i18n.commonTranslate('create_success'),
       data: { id: lead.id, code: lead.code, duplicates },
@@ -107,7 +151,17 @@ export class LeadService {
     if (lead.status === 'converted') {
       throw new BusinessException(this.i18n.commonTranslate('lead_already_converted'));
     }
-    const data: Partial<LeadEntity> = { ...dto, updatedBy: user.id };
+    const { score, rating, ...rest } = dto;
+    const data: Partial<LeadEntity> = { ...rest, updatedBy: user.id };
+    if (score != null || dto.signals) {
+      const signals = dto.signals ?? lead.signals;
+      data.bonusScore =
+        score != null && score !== lead.score
+          ? await this.rules.bonusFor(score, signals)
+          : lead.bonusScore;
+      Object.assign(data, await this.rules.evaluate(signals, data.bonusScore));
+    }
+    if (rating && rating !== lead.rating) data.rating = rating;
     if (dto.phone !== undefined) data.phoneNormalized = normalizePhone(dto.phone);
     if (dto.email !== undefined) data.email = normalizeEmail(dto.email);
     if (dto.taxCode !== undefined) data.taxCode = dto.taxCode?.trim() || null;
@@ -123,7 +177,11 @@ export class LeadService {
     if (lead.status === 'converted') {
       throw new BusinessException(this.i18n.commonTranslate('lead_already_converted'));
     }
-    const data: Partial<LeadEntity> = { ownerEmployeeId: dto.ownerEmployeeId, updatedBy: user.id };
+    const data: Partial<LeadEntity> = {
+      ownerEmployeeId: dto.ownerEmployeeId,
+      overdueNotifiedAt: null,
+      updatedBy: user.id,
+    };
     if (!lead.firstContactedAt)
       data.firstContactDueAt = firstContactDue(new Date(), this.firstContactHours);
     await this.repo.update(id, data);
@@ -135,7 +193,49 @@ export class LeadService {
       { ownerEmployeeId: lead.ownerEmployeeId },
       data,
     );
+    await this.noticeOwner(user, lead, dto.ownerEmployeeId);
     return { message: this.i18n.commonTranslate('update_success') };
+  }
+
+  /** QT-15: thu hồi tiềm năng bị bỏ quên, giao người kế tiếp (null là chờ quản lý giao tay). */
+  @DefTransaction()
+  async reassignOverdue(user: UserDto, lead: LeadEntity, nextEmployeeId: string | null) {
+    const data: Partial<LeadEntity> = {
+      ownerEmployeeId: nextEmployeeId,
+      firstContactDueAt: nextEmployeeId
+        ? firstContactDue(new Date(), this.firstContactHours)
+        : null,
+      overdueNotifiedAt: null,
+      recallCount: lead.recallCount + 1,
+      updatedBy: user.id,
+    };
+    await this.repo.update(lead.id, data);
+    await this.log(
+      user,
+      lead,
+      'UPDATE',
+      'Thu hồi do quá hạn liên hệ',
+      { ownerEmployeeId: lead.ownerEmployeeId },
+      data,
+    );
+    await this.noticeOwner(user, lead, nextEmployeeId);
+  }
+
+  /** Thêm hoặc bỏ dấu hiệu, cộng điểm; dùng cho tổng đài và kịch bản tiếp thị. */
+  @DefTransaction()
+  async adjustScore(
+    id: string,
+    change: { addSignals?: string[]; removeSignals?: string[]; delta?: number },
+  ) {
+    const lead = await this.repo.findOne({ where: { id, isDeleted: false } });
+    if (!lead || lead.status === 'converted') return null;
+    const signals = [...new Set([...lead.signals, ...(change.addSignals ?? [])])].filter(
+      s => !(change.removeSignals ?? []).includes(s),
+    );
+    const bonusScore = lead.bonusScore + (change.delta ?? 0);
+    const r = await this.rules.evaluate(signals, bonusScore);
+    await this.repo.update(id, { signals, bonusScore, ...r });
+    return r;
   }
 
   @DefTransaction()
@@ -248,8 +348,11 @@ export class LeadService {
 
     // 1. Khách hàng
     let customerId: string;
-    if (dto.existingCustomerId) {
-      customerId = (await this.customerService.getOrFail(dto.existingCustomerId)).id;
+    // QT-12: người dùng không chọn gì mà tiềm năng trùng đúng một khách cũ thì gắn vào khách đó.
+    const existingId =
+      dto.existingCustomerId ?? (dto.newCustomer ? undefined : lead.matchedCustomerId);
+    if (existingId) {
+      customerId = (await this.customerService.getOrFail(existingId)).id;
     } else {
       const base = dto.newCustomer ?? ({} as any);
       const customer = await this.customerService.createEntity(
@@ -285,7 +388,7 @@ export class LeadService {
           jobTitle: lead.jobTitle,
           phone: lead.phone,
           email: lead.email,
-          isPrimary: !dto.existingCustomerId,
+          isPrimary: !existingId,
           ...(dto.newContact ?? {}),
         },
         user,

@@ -19,6 +19,9 @@ export class ProductEntity extends CatalogBaseEntity {
   @ApiPropertyOptional({ description: 'Giá vốn chuẩn, dùng tính lãi gộp' })
   @Column({ type: 'numeric', precision: 18, scale: 2, nullable: true })
   standardCost?: number;
+  @ApiPropertyOptional({ description: 'Số tháng bảo hành; trống hoặc 0 là không bảo hành' })
+  @Column({ type: 'int', nullable: true })
+  warrantyMonths?: number;
   @ApiPropertyOptional({ description: 'Lần cập nhật cuối từ Kho vận' })
   @Column({ type: 'timestamptz', nullable: true })
   sourceUpdatedAt?: Date;

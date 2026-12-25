@@ -43,6 +43,12 @@ export class UserEntity extends PrimaryBaseEntity {
   @Column({ type: 'uuid', nullable: true })
   employeeId?: string;
 
+  @ApiProperty({
+    description: 'Nhà phân phối của tài khoản cổng (QT-83); trống là tài khoản nội bộ',
+  })
+  @Column({ type: 'uuid', nullable: true })
+  customerId?: string;
+
   @ApiProperty({ description: 'Đăng ký/đăng nhập qua Google' })
   @Column({ type: 'boolean', default: false })
   @IsBoolean()

@@ -166,7 +166,7 @@ export class MessageLogEntity extends PrimaryBaseEntity {
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) campaignId?: string;
   @ApiProperty() @Column({ type: 'text' }) body: string;
   @ApiProperty() @Column({ type: 'timestamptz' }) sentAt: Date;
-  @ApiProperty({ enum: ['sent', 'blocked'] })
+  @ApiProperty({ enum: ['sent', 'blocked', 'failed'] })
   @Column({ type: 'varchar', length: 20 })
   status: string;
   @ApiPropertyOptional()
@@ -175,6 +175,15 @@ export class MessageLogEntity extends PrimaryBaseEntity {
   @ApiPropertyOptional()
   @Column({ type: 'varchar', length: 100, nullable: true })
   providerMessageId?: string;
+  @ApiPropertyOptional() @Column({ type: 'varchar', length: 255, nullable: true }) subject?: string;
+  @ApiPropertyOptional({ description: 'Lần đầu khách bấm đường dẫn trong tin' })
+  @Column({ type: 'timestamptz', nullable: true })
+  clickedAt?: Date;
+  @ApiPropertyOptional({ description: 'Lượt đi trong kịch bản tiếp thị (NV-16)' })
+  @Column({ type: 'uuid', nullable: true })
+  enrollmentId?: string;
+  @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) abTestId?: string;
+  @ApiPropertyOptional() @Column({ type: 'varchar', length: 1, nullable: true }) variant?: string;
 }
 
 /** Bảng `data_subject_requests` — Yêu cầu của chủ thể dữ liệu, có hạn xử lý (Nghị định 356/2025, Điều 5). */

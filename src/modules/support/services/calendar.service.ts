@@ -7,7 +7,12 @@ import { BusinessCalendarRepo, BusinessHolidayRepo } from '~/repositories';
 import { ActionLogService } from '../../action-log/action-log.service';
 import { BaseCatalogService } from '../../catalog/base-catalog.service';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
-import { type BusinessCalendar, hasWorkingTime, validateWeeklyHours } from '../business-time';
+import {
+  type BusinessCalendar,
+  hasWorkingTime,
+  validateWeeklyHours,
+  workdaySpan,
+} from '../business-time';
 import { SaveHolidaysDto } from '../dto';
 
 @Injectable()
@@ -78,6 +83,15 @@ export class CalendarService extends BaseCatalogService<BusinessCalendarEntity> 
       );
     this.cache.clear();
     return { message: this.i18n.commonTranslate('update_success') };
+  }
+
+  /** Khung giờ làm của ngày theo lịch chung (lịch tạo sớm nhất còn dùng); chưa có lịch thì undefined. */
+  async workdaySpan(at: Date) {
+    const c = await this.repo.findOne({
+      where: { isDeleted: false, isActive: true },
+      order: { createdDate: 'ASC' },
+    });
+    return c ? workdaySpan(at, await this.load(c.id!)) : undefined;
   }
 
   /** Lịch dùng cho tính toán, có bộ nhớ đệm ngắn. */

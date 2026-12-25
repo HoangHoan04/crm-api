@@ -101,6 +101,11 @@ export class CheckSendDto extends SubjectRefDto {
 
 export class SendMessageDto extends CheckSendDto {
   @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(2000) body: string;
+  @ApiPropertyOptional({ description: 'Tiêu đề email' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  subject?: string;
 }
 
 export class MessageFilterDto {

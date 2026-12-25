@@ -72,6 +72,35 @@ export function consumeFifo(
   return take;
 }
 
+/** Tiền giảm khi đổi điểm: không vượt tiền hàng, chỉ trừ số điểm thực dùng. */
+export function capRedeem(points: number, pointValue: number, maxAmount: number) {
+  const amount = Math.min(points * pointValue, Math.max(0, maxAmount));
+  if (!(pointValue > 0) || amount <= 0) return { points: 0, amount: 0 };
+  return { points: Math.min(points, Math.ceil(amount / pointValue - 1e-9)), amount };
+}
+
+/**
+ * Hoàn điểm về các lô đã dùng: bỏ qua phần đã hoàn trước đó, hoàn lô hết hạn muộn trước
+ * (lô được dùng sau cùng) để khách không bị thiệt.
+ */
+export function planRefund(
+  used: { id: string; points: number }[],
+  alreadyRefunded: number,
+  points: number,
+) {
+  let skip = alreadyRefunded;
+  let left = Math.max(0, points);
+  const out: { id: string; points: number }[] = [];
+  for (const u of [...used].reverse()) {
+    const s = Math.min(skip, u.points);
+    skip -= s;
+    const t = Math.min(u.points - s, left);
+    if (t > 0) out.push({ id: u.id, points: t });
+    left -= t;
+  }
+  return out;
+}
+
 // ---------- Đi tuyến ----------
 /** Khoảng cách hai tọa độ (m). */
 export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number) {

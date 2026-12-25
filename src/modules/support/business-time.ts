@@ -84,6 +84,13 @@ function windowsOf(day: LocalDay, cal: BusinessCalendar): [number, number][] {
     .sort((a, b) => a[0] - b[0]);
 }
 
+/** Khung giờ làm của ngày chứa `at`: từ lúc mở ca đầu tới hết ca cuối, tính cả nghỉ trưa; ngày nghỉ thì null. */
+export function workdaySpan(at: Date, cal: BusinessCalendar): { start: Date; end: Date } | null {
+  const w = windowsOf(localDayOf(at, cal.timezone), cal);
+  if (!w.length) return null;
+  return { start: new Date(w[0][0]), end: new Date(Math.max(...w.map(x => x[1]))) };
+}
+
 export function hasWorkingTime(cal: BusinessCalendar) {
   return Object.values(cal.weeklyHours).some(r => r.some(([s, e]) => toMin(e) > toMin(s)));
 }

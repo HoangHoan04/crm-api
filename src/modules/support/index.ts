@@ -11,6 +11,7 @@ import {
 import { TypeOrmExModule } from '~/typeorm';
 import { ActionLogModule } from '../action-log';
 import { EmailModule } from '../email';
+import { NotificationModule } from '../notification';
 import { NumberSeriesModule } from '../number-series';
 import { CalendarService } from './services/calendar.service';
 import { SlaMonitorService } from './services/sla-monitor.service';
@@ -32,6 +33,7 @@ import { TicketService } from './services/ticket.service';
     ActionLogModule,
     NumberSeriesModule,
     EmailModule,
+    NotificationModule,
   ],
   exports: [TicketService, CalendarService, SlaPolicyService],
 })

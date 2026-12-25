@@ -15,6 +15,7 @@ import {
 import { TicketCommentRepo, TicketPauseRepo, TicketRepo } from '~/repositories';
 import { ActionLogService } from '../../action-log/action-log.service';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
+import { NotificationService } from '../../notification/services/notification.service';
 import { NumberSeriesService } from '../../number-series/number-series.service';
 import {
   addBusinessMinutes,
@@ -49,6 +50,7 @@ export class TicketService {
     private readonly numberSeries: NumberSeriesService,
     private readonly i18n: I18nCustomService,
     private readonly actionLog: ActionLogService,
+    private readonly notices: NotificationService,
   ) {}
 
   private err(key: string): never {
@@ -85,6 +87,20 @@ export class TicketService {
         authorName: user?.name ?? 'Hệ thống',
         createdBy: user?.id ?? '00000000-0000-0000-0000-000000000000',
       }),
+    );
+  }
+
+  private async noticeAssigned(user: UserDto, t: TicketEntity, employeeId?: string | null) {
+    await this.notices.toEmployees(
+      [employeeId],
+      {
+        kind: 'ticket',
+        title: `Phiếu ${t.code} được giao cho bạn`,
+        body: t.subject,
+        refType: 'ticket',
+        refId: t.id,
+      },
+      user.id,
     );
   }
 
@@ -150,6 +166,7 @@ export class TicketService {
       `Tiếp nhận qua ${dto.channel}. Hạn phản hồi theo cam kết ${policy.name}.`,
     );
     await this.log(user, t, 'CREATE', 'Tạo phiếu yêu cầu');
+    await this.noticeAssigned(user, t, t.assigneeEmployeeId);
     return {
       message: this.i18n.commonTranslate('create_success'),
       data: { id: t.id, code: t.code },
@@ -175,6 +192,7 @@ export class TicketService {
       updatedBy: user.id,
     });
     await this.system(user, id, 'Giao phiếu cho người xử lý mới');
+    await this.noticeAssigned(user, t, dto.assigneeEmployeeId);
     await this.log(
       user,
       t,

@@ -137,6 +137,22 @@ export class SubjectService {
         });
       if (ls.length) done.push(`${ls.length} leads`);
     }
+    // Bản sao tên, số điện thoại ở tổng đài và tiếp thị tự động.
+    const q = this.leads.manager;
+    await q.query(
+      `UPDATE calls SET "subjectName" = $3, phone = '***', "phoneNormalized" = NULL, "recordingUrl" = NULL, "hasRecording" = false
+        WHERE "subjectType" = $1 AND "subjectId" = $2`,
+      [s.type, s.id, ANONYMIZED],
+    );
+    await q.query(
+      `UPDATE call_list_items SET "displayName" = $3, phone = '***', status = 'blocked', "blockReason" = 'revoked'
+        WHERE "subjectType" = $1 AND "subjectId" = $2`,
+      [s.type, s.id, ANONYMIZED],
+    );
+    await q.query(
+      `UPDATE automation_enrollments SET "displayName" = $3 WHERE "subjectType" = $1 AND "subjectId" = $2`,
+      [s.type, s.id, ANONYMIZED],
+    );
     return done;
   }
 }

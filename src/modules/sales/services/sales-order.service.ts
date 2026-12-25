@@ -23,7 +23,9 @@ import {
   SalesStageEntity,
 } from '~/entities';
 import { SalesOrderLineRepo, SalesOrderRepo } from '~/repositories';
+import { LoyaltyService } from '../../engagement/services/loyalty.service';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
+import { NotificationService } from '../../notification/services/notification.service';
 import { NumberSeriesService } from '../../number-series/number-series.service';
 import { OrderFilterDto, OrderFromQuotationDto, RecordDeliveryDto, SaveOrderDto } from '../dto';
 import {
@@ -32,6 +34,7 @@ import {
   evaluateCredit,
   maxDeliverable,
   round2,
+  undeliveredShare,
 } from '../sales.rules';
 import { CustomerCreditService } from './customer-credit.service';
 import { PriceListService } from './price-list.service';
@@ -52,6 +55,8 @@ export class SalesOrderService {
     private readonly log: SalesLogService,
     private readonly invoices: InvoiceService,
     private readonly commissions: CommissionService,
+    private readonly loyalty: LoyaltyService,
+    private readonly notices: NotificationService,
   ) {}
 
   private err(key: string): never {
@@ -143,21 +148,26 @@ export class SalesOrderService {
       orderDate,
       Object.fromEntries(dto.lines.map(l => [l.productId, l.qty])),
     );
-    const totals = computeDocument(
-      dto.lines.map(l => {
-        const listPrice = l.listPrice ?? prices[l.productId].listPrice;
-        if (!(listPrice > 0)) this.err('price_missing');
-        return {
-          qty: l.qty,
-          listPrice,
-          lineDiscountPercent: l.lineDiscountPercent ?? 0,
-          taxRate: l.taxRate ?? prices[l.productId].taxRate,
-          floorPrice: prices[l.productId].floorPrice,
-          unitCost: prices[l.productId].unitCost,
-        };
-      }),
-      dto.orderDiscountPercent ?? 0,
+    const inputs = dto.lines.map(l => {
+      const listPrice = l.listPrice ?? prices[l.productId].listPrice;
+      if (!(listPrice > 0)) this.err('price_missing');
+      return {
+        qty: l.qty,
+        listPrice,
+        lineDiscountPercent: l.lineDiscountPercent ?? 0,
+        taxRate: l.taxRate ?? prices[l.productId].taxRate,
+        floorPrice: prices[l.productId].floorPrice,
+        unitCost: prices[l.productId].unitCost,
+      };
+    });
+    let totals = computeDocument(inputs, dto.orderDiscountPercent ?? 0);
+    const redeem = await this.loyalty.quoteRedeem(
+      dto.customerId,
+      dto.redeemPoints,
+      totals.netAmount,
     );
+    if (redeem.points)
+      totals = computeDocument(inputs, dto.orderDiscountPercent ?? 0, redeem.amount);
     // Đơn tạo thẳng (không qua báo giá) không có bước duyệt chiết khấu → không cho bán dưới giá sàn.
     if (totals.belowFloor) this.err('order_below_floor_use_quotation');
     const rows = totals.lines.map((t, i) => {
@@ -179,7 +189,7 @@ export class SalesOrderService {
         unitCost: t.unitCost ?? null,
       };
     });
-    return { totals, rows };
+    return { totals, rows, redeemPoints: redeem.points };
   }
 
   private async writeLines(user: UserDto, salesOrderId: string, rows: Record<string, any>[]) {
@@ -196,7 +206,7 @@ export class SalesOrderService {
   async create(user: UserDto, dto: SaveOrderDto) {
     const customer = await this.checkParties(dto);
     const orderDate = dto.orderDate || today();
-    const { totals, rows } = await this.buildLines(dto, orderDate);
+    const { totals, rows, redeemPoints } = await this.buildLines(dto, orderDate);
     const o = this.repo.create({
       id: uuidv4(),
       code: await this.numberSeries.next('salesOrder'),
@@ -213,7 +223,11 @@ export class SalesOrderService {
       paymentTermId: dto.paymentTermId ?? null,
       status: 'draft',
       grossAmount: totals.grossAmount,
-      discountAmount: round2(totals.lineDiscountAmount + totals.orderDiscountAmount),
+      discountAmount: round2(
+        totals.lineDiscountAmount + totals.orderDiscountAmount + totals.redeemAmount,
+      ),
+      redeemPoints,
+      redeemAmount: totals.redeemAmount,
       netAmount: totals.netAmount,
       taxAmount: totals.taxAmount,
       grandTotal: totals.grandTotal,
@@ -280,7 +294,11 @@ export class SalesOrderService {
       paymentTermId: dto.paymentTermId ?? null,
       status: 'draft',
       grossAmount: q.grossAmount,
-      discountAmount: round2(Number(q.lineDiscountAmount) + Number(q.orderDiscountAmount)),
+      discountAmount: round2(
+        Number(q.lineDiscountAmount) + Number(q.orderDiscountAmount) + Number(q.redeemAmount),
+      ),
+      redeemPoints: q.redeemPoints,
+      redeemAmount: q.redeemAmount,
       netAmount: q.netAmount,
       taxAmount: q.taxAmount,
       grandTotal: q.grandTotal,
@@ -339,7 +357,7 @@ export class SalesOrderService {
       });
     } else {
       await this.checkParties({ ...dto, customerId: o.customerId });
-      const { totals, rows } = await this.buildLines(
+      const { totals, rows, redeemPoints } = await this.buildLines(
         { ...dto, customerId: o.customerId },
         o.orderDate,
       );
@@ -349,7 +367,11 @@ export class SalesOrderService {
         shipToAddress: dto.shipToAddress ?? null,
         paymentTermId: dto.paymentTermId ?? null,
         grossAmount: totals.grossAmount,
-        discountAmount: round2(totals.lineDiscountAmount + totals.orderDiscountAmount),
+        discountAmount: round2(
+          totals.lineDiscountAmount + totals.orderDiscountAmount + totals.redeemAmount,
+        ),
+        redeemPoints,
+        redeemAmount: totals.redeemAmount,
         netAmount: totals.netAmount,
         taxAmount: totals.taxAmount,
         grandTotal: totals.grandTotal,
@@ -418,6 +440,9 @@ export class SalesOrderService {
     const overdueLimit = Number(process.env.CREDIT_OVERDUE_HOLD_DAYS || 30);
     const overdueHold = overdueDays > overdueLimit && credit?.controlLevel !== 'allow';
     const hold = result.outcome === 'hold' || overdueHold;
+    // QT-52: trừ điểm ngay khi xác nhận (kể cả đơn bị giữ) để không đổi cùng một điểm hai lần.
+    if (o.redeemPoints > 0)
+      await this.loyalty.redeem(o.customerId, o.redeemPoints, 'sales_order', o.id, `Đơn ${o.code}`);
     await this.repo.update(id, {
       status: hold ? 'on_hold' : 'confirmed',
       holdReason: hold ? (result.outcome === 'hold' ? 'credit_limit' : 'overdue') : null,
@@ -447,6 +472,21 @@ export class SalesOrderService {
       { status: o.status },
       { status: hold ? 'on_hold' : 'confirmed', credit: result },
     );
+    if (hold)
+      await this.notices.toRoles(
+        [CRM_ROLES.CREDIT],
+        {
+          kind: 'order',
+          title: `Đơn ${o.code} bị tạm giữ`,
+          body:
+            result.outcome === 'hold'
+              ? 'Vượt hạn mức nợ'
+              : `Khách có nợ quá hạn ${overdueDays} ngày`,
+          refType: 'sales_order',
+          refId: id,
+        },
+        user.id,
+      );
     return {
       message: this.i18n.commonTranslate(
         hold
@@ -489,6 +529,17 @@ export class SalesOrderService {
       id,
       'UPDATE',
       `Mở tạm giữ đơn ${o.code}: ${comment}`,
+    );
+    await this.notices.toEmployees(
+      [o.ownerEmployeeId],
+      {
+        kind: 'order',
+        title: `Đơn ${o.code} đã được mở tạm giữ`,
+        body: comment,
+        refType: 'sales_order',
+        refId: id,
+      },
+      user.id,
     );
     return { message: this.i18n.commonTranslate('update_success') };
   }
@@ -555,6 +606,21 @@ export class SalesOrderService {
       holdReason: null,
       updatedBy: user.id,
     });
+    if (o.redeemPoints > 0 && o.status !== 'draft') {
+      let points = o.redeemPoints;
+      if (status === 'closed') {
+        // Đóng phần còn lại: hoàn điểm theo tỷ lệ tiền hàng chưa giao.
+        const ls = await this.lineRepo.find({ where: { salesOrderId: id, isDeleted: false } });
+        points = Math.floor(o.redeemPoints * undeliveredShare(ls));
+      }
+      await this.loyalty.refund(
+        o.customerId,
+        points,
+        'sales_order',
+        o.id,
+        `${status === 'cancelled' ? 'Hủy' : 'Đóng phần còn lại'} đơn ${o.code}`,
+      );
+    }
     await this.log.approval(user, DOC, id, 'cancel', 0, reason);
     await this.log.action(
       user,

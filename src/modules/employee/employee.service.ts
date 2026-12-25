@@ -3,10 +3,11 @@ import { FindOptionsWhere, ILike, In } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { DefTransaction } from '~/common/core/decorator';
 import { BaseEnum } from '~/common/enums';
-import { SuccessResponse, transformKeys } from '~/common/helpers';
+import { SuccessResponse, transformKeys, vnDate } from '~/common/helpers';
+import { buildXlsx } from '~/common/helpers/xlsx.helper';
 import { BusinessException } from '~/common/systems/exceptions';
 import { PaginationDto, UserDto } from '~/dto';
-import { EmployeeEntity, UserEntity } from '~/entities/auth';
+import { EmployeeEntity, UserEntity, UserTokenEntity } from '~/entities/auth';
 import { UserRoleEntity } from '~/entities/auth/user-roles.entity';
 import { EmployeeRepo } from '~/repositories';
 import { UnaccentILike } from '~/typeorm/custom-operator';
@@ -19,6 +20,7 @@ import {
   FilterEmployeeDto,
   UpdateEmployeeDto,
 } from './dto';
+import { HandoverService } from './handover.service';
 
 @Injectable()
 export class EmployeeService {
@@ -29,6 +31,7 @@ export class EmployeeService {
     private readonly userRepo: UserRepo,
     private readonly roleRepo: RoleRepo,
     private readonly userRoleRepo: UserRoleRepo,
+    private readonly handover: HandoverService,
   ) {}
 
   private async getEmployeeIdsByRole(roleId: string) {
@@ -374,9 +377,23 @@ export class EmployeeService {
     if (!employee) {
       throw new NotFoundException(this.i18n.commonTranslate('entity_not_found'));
     }
+    await this.handover.assertNothingHeld(id);
     const employeeUsers = await this.userRepo.find({ where: { employeeId: id } });
+    const off = {
+      isDeleted: true,
+      isActive: false,
+      deletedAt: new Date(),
+      deletedBy: user.id,
+      updatedBy: user.id,
+    };
+    await this.repo.update(id, off);
     if (employeeUsers.length) {
-      await this.userRepo.update({ employeeId: id }, { isDeleted: true, isActive: false });
+      await this.userRepo.update({ employeeId: id }, off);
+      await this.userRepo.manager.update(
+        UserTokenEntity,
+        { userId: In(employeeUsers.map(u => u.id)), isDeleted: false },
+        { isDeleted: true, deletedAt: new Date(), deletedBy: user.id },
+      );
     }
     await this.actionLogService.create({
       entityId: employee.id,
@@ -410,9 +427,16 @@ export class EmployeeService {
       throw new NotFoundException(this.i18n.commonTranslate('entity_not_found'));
     }
     const employeeUsers = await this.userRepo.find({ where: { employeeId: id } });
-    await this.repo.update(id, { isDeleted: false });
+    const on = {
+      isDeleted: false,
+      isActive: true,
+      deletedAt: null,
+      deletedBy: null,
+      updatedBy: user.id,
+    };
+    await this.repo.update(id, on);
     if (employeeUsers.length) {
-      await this.userRepo.update({ employeeId: id }, { isDeleted: false, isActive: true });
+      await this.userRepo.update({ employeeId: id }, on);
     }
     /** add log history */
     await this.actionLogService.create({
@@ -496,7 +520,33 @@ export class EmployeeService {
     };
   }
 
-  async exportToExcel(filter?: PaginationDto<FilterEmployeeDto>) {}
+  async exportToExcel() {
+    const { data } = await this.pagination({
+      skip: 0,
+      take: 10_000,
+      where: {} as FilterEmployeeDto,
+    });
+    const rows = (data as any[]).map(e => ({
+      ...e,
+      status: e.isDeleted ? 'Ngừng hoạt động' : 'Đang làm',
+    }));
+    const file = {
+      filename: `nhan-vien-${vnDate()}.xlsx`,
+      encoding: 'base64',
+      content: await buildXlsx(
+        'Nhân viên',
+        [
+          { header: 'Mã', key: 'code' },
+          { header: 'Họ tên', key: 'fullName', width: 28 },
+          { header: 'Điện thoại', key: 'phone', width: 16 },
+          { header: 'Email', key: 'email', width: 28 },
+          { header: 'Trạng thái', key: 'status', width: 18 },
+        ],
+        rows,
+      ),
+    };
+    return { data: file };
+  }
 }
 
 /** 10 ký tự, có chữ hoa, chữ thường, số; bỏ các ký tự dễ nhầm (0/O, 1/l/I). */

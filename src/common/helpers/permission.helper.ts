@@ -5,7 +5,16 @@ export const AUTH_SELF_API_PATHS = [
   '/api/admin/auth/refresh-token',
   '/api/admin/auth/pagination-user-token',
   '/api/admin/auth/remove-user-token',
+  '/api/admin/notifications',
 ];
+
+/** Tài khoản nhà phân phối chỉ được vào cổng và phần tự phục vụ, kể cả khi bị gán nhầm vai trò (QT-83). */
+export const PORTAL_API_PATH = '/api/admin/portal';
+
+export function canPortalUserAccess(requestPath: string): boolean {
+  const normalized = normalizeRequestPath(requestPath);
+  return isAuthSelfPath(normalized) || matchApiPath(normalized, PORTAL_API_PATH);
+}
 
 export function parsePathList(value?: string | null): string[] {
   if (!value?.trim()) return [];

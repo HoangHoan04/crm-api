@@ -25,6 +25,7 @@ Mã trong code (NV-xx, QT-xx) trỏ về đúng mục trong tài liệu phân t�
 | CRM-11 | Hoạt động, RFM, tích điểm | **Xong** |
 | CRM-12 | Đi tuyến, check-in | **Xong** |
 | CRM-13 | Báo cáo, hiệu quả chiến dịch, phạm vi dữ liệu, bảo mật | **Xong** |
+| Bổ sung | Tổng đài (NV-15), tiếp thị tự động (NV-16), cổng nhà phân phối, bảo hành, gộp hồ sơ, bể cơ hội, thông báo đẩy | **Xong** |
 
 ## Chạy trên máy
 
@@ -131,7 +132,8 @@ Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng ti�
 - Rút đồng ý dừng ngay và chuyển người đó khỏi mọi chiến dịch đang chờ; người đã rút không được thêm vào danh sách sau (QT-10).
 - Hạn yêu cầu dữ liệu theo Nghị định 356/2025: phản hồi trong 2 ngày làm việc (tính theo lịch làm việc); rút đồng ý/hạn chế/phản đối 15 ngày, xem/sửa/bản sao 10 ngày, xóa 20 ngày (dài hơn khi có bên thứ ba). Hạn tính theo ngày lịch.
 - Hoàn thành yêu cầu xóa: ẩn danh tên, số điện thoại, email, địa chỉ (giữ chứng từ bán hàng); khách doanh nghiệp chỉ ẩn danh người liên hệ.
-- Gửi tin thật cần nối nhà cung cấp tại `MessagingService.deliver`; hiện chỉ ghi nhận đã chuyển đi.
+- Gửi thật qua `MessageProviderService` (SMTP, cổng SMS/Zalo) khi đã đặt biến môi trường; kênh chưa cấu hình chỉ ghi nhật ký với mã `local-…`.
+- Đường dẫn trong tin được đổi sang địa chỉ đếm bấm; tin quảng cáo kèm đường dẫn từ chối nhận tin.
 
 ## API CRM-08
 
@@ -149,7 +151,8 @@ Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng ti�
 - Quầy: một thu ngân một ca, một quầy một ca (chỉ mục duy nhất trong CSDL); không ca không bán; thu ngân không thấy số hệ thống khi ca đang mở; chênh lệch vượt mức phải ghi lý do; quản lý duyệt, không tự duyệt; giảm giá tay và hủy hóa đơn cần vai trò `QUAN_LY_CUA_HANG`; trả hàng hoàn đúng hình thức đã trả; gửi lại cùng `clientRef` không tạo trùng.
 - Sàn: chống trùng theo gian hàng + mã đơn; mã chưa ghép vào hàng chờ, ghép xong tự giải phóng; trạng thái chỉ tiến, không lùi; sàn báo hoàn chỉ là "đang hoàn" tới khi kho nhận; giá trị bán = tiền hàng − người bán giảm, phí sàn ghi riêng; đơn không có khách dùng khách chung của gian hàng.
 - Nhà phân phối: giao hàng từ đơn hàng công ty cho khách có hồ sơ nhà phân phối thì tự ghi nhập vào sổ tồn của họ; đơn bán ra không tạo doanh thu công ty; vượt tồn thì cảnh báo hoặc chặn theo cấu hình; điểm bán chỉ thuộc một nhà phân phối mỗi nhóm hàng tại một thời điểm, đơn ngoài địa bàn được đánh dấu.
-- Chưa làm: trừ tồn kho công ty và hóa đơn điện tử (thuộc hệ thống kho/kế toán), cổng cho nhà phân phối tự đăng nhập (QT-83), kết nối API thật của sàn.
+- Cổng nhà phân phối `/portal` (QT-83), thưởng `/distributor-bonuses`, tài khoản cổng `/distributor-accounts`.
+- Chưa làm: trừ tồn kho công ty và hóa đơn điện tử (thuộc hệ thống kho/kế toán), kết nối API thật của sàn.
 
 ## API CRM-09 (tài chính)
 
@@ -182,7 +185,7 @@ Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng ti�
 | Viếng thăm | `/visits` | `check-in` (xa hơn bán kính thì đánh dấu bất thường, không chặn — QT-41; lưu giờ máy và giờ chủ — QT-42; `clientRef` chống trùng), `:id/check-out` có ảnh |
 | Tệp | `/files/upload` | Lưu đĩa `UPLOAD_DIR`, phục vụ ở `/files/...` |
 | RFM | `/rfm` | `run`, `runs`, `customers`, `customer/:id`; tự chạy ngày 1 hằng tháng |
-| Tích điểm | `/loyalty` | Cộng khi đơn đã giao và thu đủ (QT-50), trả hàng trừ lại; điểm hết hạn, dùng điểm gần hết hạn trước (QT-51); quầy đổi điểm thành giảm giá (QT-52) |
+| Tích điểm | `/loyalty` | Cộng khi đơn đã giao và thu đủ (QT-50), trả hàng trừ lại; điểm hết hạn, dùng điểm gần hết hạn trước (QT-51); quầy, báo giá và đơn hàng đổi điểm thành giảm giá (QT-52) |
 
 ## API CRM-13
 
@@ -191,6 +194,22 @@ Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng ti�
 - Phạm vi dữ liệu (QT-58) kiểm ở máy chủ: nhân viên kinh doanh chỉ thấy khách, tiềm năng, cơ hội, báo giá, đơn của mình; trưởng nhóm thấy cả nhóm.
 - Chiến dịch có ngân sách phải được giám đốc duyệt (không tự duyệt) trước khi chạy; ghi chi phí thực tế.
 - Nhân viên mới nhận mật khẩu tạm ngẫu nhiên, đăng nhập lần đầu phải đổi (`mustChangePassword`); mật khẩu mới tối thiểu 8 ký tự gồm chữ và số.
+
+## API bổ sung
+
+| Nhóm | Đường dẫn | Ghi chú |
+|---|---|---|
+| Thiết lập tiềm năng | `/lead-rules`, `/web-forms` | Chấm điểm, chia tự động; quá hạn liên hệ thì báo quản lý rồi thu hồi (QT-15) |
+| Bể cơ hội | `/opportunities/pool` | Cơ hội bỏ quên (QT-26) |
+| Gộp hồ sơ | `/customer-merges` | Đề nghị, duyệt, chuyển toàn bộ chứng từ |
+| Bảo hành | `/warranties`, `/warranty-claims` | Theo số sê-ri |
+| Thông báo | `/notifications` | Hộp thông báo của từng người, đẩy qua Expo |
+| Tổng đài | `/calls`, `/call-lists`, `/call-settings` | Cuộc nhỡ tự tạo việc gọi lại; ghi âm hết hạn tự xóa |
+| Tiếp thị tự động | `/automations`, `/ab-tests`, `/attribution` | Kịch bản có phiên bản; mọi tin vẫn qua cổng kiểm tra đồng ý |
+| Bàn giao | `/employees/:id/handover` | Chuyển mọi việc trước khi khóa tài khoản |
+| Công khai | `/api/public/forms/:key`, `/t/:id/:index`, `/u/:id`, `/calls/events` | Không cần đăng nhập; sự kiện tổng đài phải có `x-webhook-secret` |
+
+Giá vốn và lãi gộp bị ẩn khỏi phản hồi với vai trò không được xem (`HideCostInterceptor`).
 
 ## Kiểm tra
 

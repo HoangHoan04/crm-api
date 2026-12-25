@@ -8,12 +8,14 @@ import {
 } from '~/repositories';
 import { TypeOrmExModule } from '~/typeorm';
 import { ActionLogModule } from '../action-log';
+import { NotificationModule } from '../notification';
 import { NumberSeriesModule } from '../number-series';
+import { OpportunityPoolService } from './opportunity-pool.service';
 import { OpportunityService } from './opportunity.service';
 
 /** NV-04. Cơ hội bán hàng và dự báo. */
 @ChildModule({
-  providers: [OpportunityService],
+  providers: [OpportunityService, OpportunityPoolService],
   imports: [
     TypeOrmExModule.forCustomRepository([
       OpportunityRepo,
@@ -23,8 +25,9 @@ import { OpportunityService } from './opportunity.service';
     ]),
     ActionLogModule,
     NumberSeriesModule,
+    NotificationModule,
   ],
-  exports: [OpportunityService],
+  exports: [OpportunityService, OpportunityPoolService],
 })
 export class OpportunityModule implements NestModule {
   configure(_consumer: MiddlewareConsumer) {}

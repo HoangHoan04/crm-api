@@ -13,7 +13,9 @@ import {
   VisitRepo,
 } from '~/repositories';
 import { TypeOrmExModule } from '~/typeorm';
+import { NotificationModule } from '../notification';
 import { NumberSeriesModule } from '../number-series';
+import { SupportModule } from '../support';
 import { ActivityService } from './services/activity.service';
 import { FileService } from './services/file.service';
 import { LoyaltyService } from './services/loyalty.service';
@@ -39,6 +41,8 @@ const services = [ActivityService, RouteService, FileService, RfmService, Loyalt
       LoyaltyLedgerRepo,
     ]),
     NumberSeriesModule,
+    NotificationModule,
+    SupportModule,
   ],
   exports: services,
 })

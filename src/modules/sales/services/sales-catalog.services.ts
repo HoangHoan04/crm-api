@@ -19,7 +19,7 @@ import { SaveApprovalRulesDto } from '../dto';
 export class ProductService extends BaseCatalogService<ProductEntity> {
   protected readonly entityType = 'ProductEntity';
   protected readonly label = 'hàng hóa';
-  protected readonly extraFields = ['uomCode', 'vatRate', 'standardCost'];
+  protected readonly extraFields = ['uomCode', 'vatRate', 'standardCost', 'warrantyMonths'];
   constructor(repo: ProductRepo, i18n: I18nCustomService, actionLog: ActionLogService) {
     super(repo, i18n, actionLog);
   }

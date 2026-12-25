@@ -373,6 +373,10 @@ export class DistributorOutletEntity extends PrimaryBaseEntity {
 /** Bảng `distributor_orders` — Đơn nhà phân phối bán cho điểm bán (sell-out); không tính doanh thu công ty (QT-78). */
 @Entity('distributor_orders')
 @Index('ux_distributor_orders_code', ['code'], { unique: true, where: '"isDeleted" = false' })
+@Index('ux_distributor_orders_client_ref', ['clientRef'], {
+  unique: true,
+  where: '"isDeleted" = false AND "clientRef" IS NOT NULL',
+})
 export class DistributorOrderEntity extends PrimaryBaseEntity {
   @ApiProperty() @Column({ type: 'varchar', length: 50 }) code: string;
   @ApiProperty() @Column({ type: 'uuid' }) distributorId: string;
@@ -390,6 +394,15 @@ export class DistributorOrderEntity extends PrimaryBaseEntity {
   @Column({ type: 'boolean', default: false })
   overStock: boolean;
   @ApiPropertyOptional() @Column({ type: 'varchar', length: 500, nullable: true }) note?: string;
+  @ApiPropertyOptional({ description: 'Mã do máy tạo khi lấy đơn lúc mất mạng, chống trùng' })
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  clientRef?: string;
+  @ApiPropertyOptional({ description: 'Đã kiểm chứng bán ra (QT-81)' })
+  @Column({ type: 'timestamptz', nullable: true })
+  verifiedAt?: Date;
+  @ApiPropertyOptional()
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  verifiedByName?: string;
   @ManyToOne(() => CustomerEntity)
   @JoinColumn({ name: 'distributorId' })
   distributor?: CustomerEntity;

@@ -4,14 +4,23 @@ import { scopeOf } from '~/common/helpers/scope.helper';
 import { BusinessException } from '~/common/systems/exceptions';
 import { PaginationDto, UserDto } from '~/dto';
 import { ActivityRepo, OpportunityRepo } from '~/repositories';
+import { NotificationService } from '../../notification/services/notification.service';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
 import { ActivityFilterDto, CompleteActivityDto, SaveActivityDto } from '../dto';
+
+const vnTime = (d: string | Date) =>
+  new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(new Date(d));
 
 export interface SystemTask {
   ownerEmployeeId: string;
   subject: string;
   description?: string;
   customerId?: string;
+  leadId?: string;
   opportunityId?: string;
   dueAt?: Date;
   priority?: string;
@@ -28,6 +37,7 @@ export class ActivityService {
     private readonly repo: ActivityRepo,
     private readonly opps: OpportunityRepo,
     private readonly i18n: I18nCustomService,
+    private readonly notices: NotificationService,
   ) {}
 
   private err(key: string): never {
@@ -70,6 +80,13 @@ export class ActivityService {
         createdBy: '00000000-0000-0000-0000-000000000000',
       }),
     );
+    await this.notices.toEmployees([t.ownerEmployeeId], {
+      kind: t.source === 'call' ? 'call' : 'task',
+      title: t.subject,
+      body: t.description,
+      refType: 'activity',
+      refId: r.id,
+    });
     return r.id;
   }
 
@@ -91,6 +108,14 @@ export class ActivityService {
         createdBy: user.id,
       }),
     );
+    if (!done && owner !== user.employeeId)
+      await this.notices.toEmployees([owner], {
+        kind: 'task',
+        title: `Việc mới: ${dto.subject}`,
+        body: `${user.name ?? ''} giao${dto.dueAt ? `, hạn ${vnTime(dto.dueAt)}` : ''}`.trim(),
+        refType: 'activity',
+        refId: a.id,
+      });
     if (done && dto.leadId) await this.markLeadContacted(dto.leadId);
     return { message: this.i18n.commonTranslate('create_success'), data: { id: a.id } };
   }

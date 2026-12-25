@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { DefTransaction } from '~/common/core/decorator';
 import { BaseEnum } from '~/common/enums';
 import { SuccessResponse } from '~/common/helpers';
+import { CRM_ROLES, getRoleCodes } from '~/common/helpers/role.helper';
 import { BusinessException } from '~/common/systems/exceptions';
 import { PaginationDto, UserDto } from '~/dto';
 import {
@@ -326,6 +327,14 @@ export class OpportunityService {
     const opp = await this.getOrFail(id);
     if (opp.status === 'open')
       throw new BusinessException(this.i18n.commonTranslate('opportunity_not_closed'));
+    // QT-27: đã đóng thì chỉ quản lý được mở lại.
+    if (!user.isAdmin) {
+      const roles = await getRoleCodes(this.repo.manager, user.id);
+      if (
+        ![CRM_ROLES.TEAM_LEAD, CRM_ROLES.SALES_DIRECTOR, CRM_ROLES.DIRECTOR].some(r => roles.has(r))
+      )
+        throw new BusinessException(this.i18n.commonTranslate('opportunity_reopen_manager_only'));
+    }
     const stage = await this.getStage(dto.salesStageId);
     if (stage.stageType !== 'open')
       throw new BusinessException(this.i18n.commonTranslate('stage_must_be_open'));

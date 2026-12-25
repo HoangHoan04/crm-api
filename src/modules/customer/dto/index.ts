@@ -116,3 +116,16 @@ export class UpdateContactDto {
   @ApiPropertyOptional() @IsOptional() @IsEmail() email?: string;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isPrimary?: boolean;
 }
+
+export class CreateMergeRequestDto {
+  @ApiProperty({ description: 'Hồ sơ giữ lại' }) @IsUUID() targetCustomerId: string;
+  @ApiProperty({ description: 'Hồ sơ bị gộp' }) @IsUUID() sourceCustomerId: string;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(500) reason: string;
+}
+export class DecideMergeDto {
+  @ApiProperty() @IsBoolean() approve: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+export class MergeFilterDto {
+  @ApiPropertyOptional() status?: string;
+}

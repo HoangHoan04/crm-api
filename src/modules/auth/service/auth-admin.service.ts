@@ -17,6 +17,9 @@ import { UserDto } from '../../../dto/user.dto';
 import { AdminLoginDto, UpdatePasswordDto } from '../dto';
 const { JWT_EXPIRY, JWT_SECRET, JWT_REFRESH_TOKEN_EXPIRY, JWT_REFRESH_TOKEN_SECRET } = configEnv();
 
+/** Xóa mềm một phiên đăng nhập. */
+const revoked = (by: string) => ({ isDeleted: true, deletedAt: new Date(), deletedBy: by });
+
 @Injectable()
 export class AuthAdminService {
   constructor(
@@ -93,7 +96,7 @@ export class AuthAdminService {
       relations: { employee: true },
     });
 
-    if (!user) {
+    if (!user || !user.isActive || (user.employee as any)?.isDeleted) {
       throw new UnauthorizedException(this.i18n.authTranslate('unauthorized'));
     }
 
@@ -129,11 +132,9 @@ export class AuthAdminService {
         userId: user.id,
         tokenId: deviceTokenId,
         clientType: In([BaseEnum.CLIENT_TYPE.WEB_ADMIN.code, BaseEnum.CLIENT_TYPE.MOBILE.code]),
-        updatedDate: Not(IsNull()),
-        updatedBy: user.id,
         isDeleted: false,
       },
-      { isDeleted: true },
+      revoked(user.id),
     );
 
     return { message: this.i18n.authTranslate('logoutSuccess') };
@@ -147,7 +148,7 @@ export class AuthAdminService {
       },
     });
     if (checkUser) {
-      if (!checkUser.isAdmin && !checkUser.employeeId)
+      if (!checkUser.isAdmin && !checkUser.employeeId && !checkUser.customerId)
         throw new BusinessException('Tài khoản không phải nhân viên');
       const employee = checkUser.employee as any;
       if (employee?.isDeleted)
@@ -216,6 +217,8 @@ export class AuthAdminService {
       username: user.username,
       isAdmin: user.isAdmin,
       employeeId: user.employeeId ?? null,
+      /** Có giá trị là tài khoản cổng nhà phân phối */
+      customerId: user.customerId ?? null,
       employeeCode: employee?.code ?? null,
       mustChangePassword: !!user.mustChangePassword,
       gender: employee?.gender,
@@ -267,6 +270,8 @@ export class AuthAdminService {
     checkToken.refreshToken = refreshToken;
     checkToken.createdBy = user.id;
     checkToken.isDeleted = false;
+    checkToken.deletedAt = null;
+    checkToken.deletedBy = null;
     await this.userTokenRepo.save(checkToken);
 
     const employee: any = user?.employee;
@@ -279,7 +284,11 @@ export class AuthAdminService {
     };
   }
 
-  async updatePassword({ currentPassword, newPassword }: UpdatePasswordDto, user: UserDto) {
+  async updatePassword(
+    { currentPassword, newPassword }: UpdatePasswordDto,
+    user: UserDto,
+    deviceTokenId?: string,
+  ) {
     if (newPassword === currentPassword) {
       throw new BusinessException(this.i18n.authTranslate('samePassword'));
     }
@@ -297,6 +306,12 @@ export class AuthAdminService {
     userEntity.password = newPassword;
     userEntity.mustChangePassword = false;
     await this.repo.save(userEntity);
+    // Đổi mật khẩu thì các thiết bị khác phải đăng nhập lại.
+    if (deviceTokenId)
+      await this.userTokenRepo.update(
+        { userId: user.id, tokenId: Not(deviceTokenId), isDeleted: false },
+        revoked(user.id),
+      );
 
     return { message: this.i18n.authTranslate('passwordChanged') };
   }
@@ -311,15 +326,19 @@ export class AuthAdminService {
         id: true,
         username: true,
         isAdmin: true,
+        employeeId: true,
+        customerId: true,
+        mustChangePassword: true,
         employee: {
           id: true,
+          code: true,
           gender: true,
           fullName: true,
         },
       },
     });
     if (!foundUser) throw new BusinessException(ERROR_NOT_FOUND_DATA);
-    const employee = foundUser.__employee__;
+    const employee = foundUser.employee ?? foundUser.__employee__;
     if (employee?.isDeleted)
       throw new BusinessException(this.i18n.authTranslate('accountInactive'));
 
@@ -334,13 +353,15 @@ export class AuthAdminService {
     return { tokenId: uuidv4() };
   }
 
-  async paginationUserToken(body: PaginationDto<any>) {
-    const { skip = 0, take = 10, where } = body;
+  /** Phiên đăng nhập. Người dùng thường chỉ thấy phiên của mình; không bao giờ trả token ra ngoài. */
+  async paginationUserToken(user: UserDto, body: PaginationDto<any>) {
+    const { skip = 0, take = 10, where = {} } = body;
     const whereCon: FindOptionsWhere<UserTokenEntity> = {
       isDeleted: false,
       tokenId: Not(IsNull()),
     };
-    if (where.userId) whereCon.userId = where.userId;
+    if (!user.isAdmin) whereCon.userId = user.id;
+    else if (where.userId) whereCon.userId = where.userId;
     if (where.clientType) whereCon.clientType = where.clientType;
 
     const whereUser: FindOptionsWhere<UserEntity> = {};
@@ -360,9 +381,10 @@ export class AuthAdminService {
       },
     });
 
-    for (let item of res[0]) {
-      const user = item.__user__;
-      item.employeeName = user?.__employee__?.fullName || null;
+    for (const item of res[0]) {
+      const owner = item.user ?? item.__user__;
+      const employee = owner?.employee ?? owner?.__employee__;
+      item.employeeName = employee?.fullName || null;
       if (item.employeeName) {
         item.name = item.employeeName;
         item.typeName = 'Nhân viên';
@@ -370,8 +392,8 @@ export class AuthAdminService {
 
       item.clientTypeName = BaseEnum.CLIENT_TYPE[item.clientType]?.name || 'N/A';
 
-      if (user.isAdmin) {
-        item.name = user.username;
+      if (owner?.isAdmin) {
+        item.name = owner.username;
       }
 
       item.isShowLogOut = true;
@@ -386,7 +408,10 @@ export class AuthAdminService {
         }
       }
 
+      delete item.user;
       delete item.__user__;
+      delete item.accessToken;
+      delete item.refreshToken;
     }
 
     return res;
@@ -394,9 +419,10 @@ export class AuthAdminService {
 
   async removeToken(user: UserDto, body: { id: string }) {
     const token = await this.userTokenRepo.findOne({ where: { id: body.id, isDeleted: false } });
-    if (!token) throw new NotFoundException(this.i18n.authTranslate('token_not_found'));
+    if (!token || (!user.isAdmin && token.userId !== user.id))
+      throw new NotFoundException(this.i18n.authTranslate('token_not_found'));
 
-    await this.userTokenRepo.update(token.id, { isDeleted: true });
+    await this.userTokenRepo.update(token.id, revoked(user.id));
     return { message: UPDATE_SUCCESS };
   }
 

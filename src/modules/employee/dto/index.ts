@@ -105,3 +105,9 @@ export class FilterEmployeeDto {
   @IsOptional()
   isDeleted?: boolean;
 }
+
+export class HandoverDto {
+  @ApiProperty({ description: 'Người nhận bàn giao' })
+  @IsUUID()
+  toEmployeeId: string;
+}

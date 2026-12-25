@@ -23,11 +23,13 @@ export class CreateProductDto extends CreateCatalogDto {
   @ApiProperty() @IsString() @MaxLength(50) uomCode: string;
   @ApiProperty() @IsNumber() @Min(0) @Max(100) vatRate: number;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) standardCost?: number;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) warrantyMonths?: number;
 }
 export class UpdateProductDto extends UpdateCatalogDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(50) uomCode?: string;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) @Max(100) vatRate?: number;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) standardCost?: number;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) warrantyMonths?: number;
 }
 
 // ---------- Điều khoản thanh toán ----------
@@ -121,6 +123,11 @@ export class SaveQuotationDto {
   @ApiPropertyOptional() @IsOptional() @IsDateString() quoteDate?: string;
   @ApiProperty() @IsDateString() validUntil: string;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) @Max(100) orderDiscountPercent?: number;
+  @ApiPropertyOptional({ description: 'Số điểm khách muốn đổi (QT-52)' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  redeemPoints?: number;
   @ApiPropertyOptional() @IsOptional() @IsString() note?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() terms?: string;
   @ApiProperty({ type: [QuotationLineDto] })
@@ -171,6 +178,11 @@ export class SaveOrderDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) shipToAddress?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() paymentTermId?: string;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) @Max(100) orderDiscountPercent?: number;
+  @ApiPropertyOptional({ description: 'Số điểm khách muốn đổi (QT-52)' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  redeemPoints?: number;
   @ApiPropertyOptional() @IsOptional() @IsString() note?: string;
   @ApiProperty({ type: [OrderLineDto] })
   @IsArray()

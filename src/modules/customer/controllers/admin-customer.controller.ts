@@ -15,11 +15,15 @@ import {
   ChangeOwnerDto,
   CreateContactDto,
   CreateCustomerDto,
+  CreateMergeRequestDto,
   CustomerFilterDto,
+  DecideMergeDto,
   DuplicateCheckDto,
+  MergeFilterDto,
   UpdateContactDto,
   UpdateCustomerDto,
 } from '../dto';
+import { CustomerMergeService } from '../merge.service';
 
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @DefController('customers')
@@ -89,5 +93,25 @@ export class AdminCustomerController {
   @DefDelete('contacts/:contactId')
   removeContact(@Param('contactId') contactId: string, @CurrentUser() user: UserDto) {
     return this.service.removeContact(user, contactId);
+  }
+}
+
+/** Gộp hồ sơ trùng (QT-20). */
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('customer-merges')
+export class AdminCustomerMergeController {
+  constructor(private readonly service: CustomerMergeService) {}
+  @DefPost('') request(@Body() dto: CreateMergeRequestDto, @CurrentUser() user: UserDto) {
+    return this.service.request(user, dto);
+  }
+  @DefPost('pagination') pagination(@Body() body: PaginationDto<MergeFilterDto>) {
+    return this.service.pagination(body);
+  }
+  @DefPut(':id/decide') decide(
+    @Param('id') id: string,
+    @Body() dto: DecideMergeDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.decide(user, id, dto);
   }
 }

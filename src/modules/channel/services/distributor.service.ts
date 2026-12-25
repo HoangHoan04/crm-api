@@ -264,6 +264,7 @@ export class DistributorService {
     qty: number,
     date: string,
     orderId: string,
+    refType = 'sales_order',
   ) {
     if (!(await this.profiles.count({ where: { customerId: distributorId, isDeleted: false } })))
       return;
@@ -273,7 +274,7 @@ export class DistributorService {
       moveDate: date,
       moveType: 'sell_in',
       qtyChange: qty,
-      refType: 'sales_order',
+      refType,
       refId: orderId,
       createdBy: userId,
     } as any);
@@ -345,6 +346,22 @@ export class DistributorService {
   /** Đơn nhà phân phối bán cho điểm bán. Không tạo doanh thu công ty, không sang kế toán (QT-78). */
   @DefTransaction()
   async createOrder(user: UserDto, dto: SaveDistributorOrderDto) {
+    // Máy mất mạng gửi lại cùng một đơn thì trả đơn đã có, không tạo thêm.
+    if (dto.clientRef) {
+      const old = await this.orders.findOne({
+        where: { clientRef: dto.clientRef, isDeleted: false },
+      });
+      if (old)
+        return {
+          message: this.i18n.commonTranslate('create_success'),
+          data: {
+            id: old.id,
+            code: old.code,
+            outOfTerritory: old.outOfTerritory,
+            duplicated: true,
+          },
+        };
+    }
     await this.profileOrFail(dto.distributorId);
     const outlet = await this.orders.manager.findOne(CustomerEntity, {
       where: { id: dto.outletId, isDeleted: false },
@@ -361,6 +378,7 @@ export class DistributorService {
       distributorId: dto.distributorId,
       outletId: dto.outletId,
       employeeId: user.employeeId,
+      clientRef: dto.clientRef,
       orderDate,
       status: 'draft',
       totalAmount: lines.reduce((s, l) => s + l.amount, 0),
@@ -440,6 +458,17 @@ export class DistributorService {
     const o = await this.orderOrFail(id);
     if (o.status !== 'confirmed') this.err('distributor_order_not_confirmed');
     const date = vnDate();
+    // QT-82: bên mua cũng là nhà phân phối (cấp dưới) thì hàng vào sổ tồn của bên đó.
+    for (const l of o.lines!)
+      await this.recordSellIn(
+        user.id,
+        o.outletId,
+        l.productId,
+        Number(l.qty),
+        date,
+        o.id,
+        'distributor_order',
+      );
     for (const l of o.lines!)
       await this.moves.insert({
         distributorId: o.distributorId,
@@ -462,6 +491,10 @@ export class DistributorService {
     if (o.status !== 'delivered') this.err('distributor_order_not_delivered');
     const byId = new Map(o.lines!.map(l => [l.id, l]));
     const date = vnDate();
+    if (o.verifiedAt) this.err('distributor_order_verified');
+    const buyerIsDistributor = await this.profiles.count({
+      where: { customerId: o.outletId, isDeleted: false },
+    });
     for (const r of dto.lines) {
       const l = byId.get(r.lineId);
       if (!l) this.err('pos_line_not_found');
@@ -478,6 +511,17 @@ export class DistributorService {
         refId: o.id,
         createdBy: user.id,
       } as any);
+      if (buyerIsDistributor)
+        await this.moves.insert({
+          distributorId: o.outletId,
+          productId: l.productId,
+          moveDate: date,
+          moveType: 'return_to_company',
+          qtyChange: -r.qty,
+          refType: 'distributor_order',
+          refId: o.id,
+          createdBy: user.id,
+        } as any);
     }
     return { message: this.i18n.commonTranslate('update_success') };
   }
@@ -501,6 +545,9 @@ export class DistributorService {
       .leftJoinAndSelect('o.outlet', 't')
       .leftJoinAndSelect('o.employee', 'e')
       .where('o."isDeleted" = false');
+    if (where.distributorIds?.length)
+      qb.andWhere('o."distributorId" IN (:...ds)', { ds: where.distributorIds });
+    if (where.unverified) qb.andWhere(`o.status = 'delivered' AND o."verifiedAt" IS NULL`);
     if (where.distributorId) qb.andWhere('o."distributorId" = :d', { d: where.distributorId });
     if (where.outletId) qb.andWhere('o."outletId" = :t', { t: where.outletId });
     if (where.employeeId) qb.andWhere('o."employeeId" = :e', { e: where.employeeId });

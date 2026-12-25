@@ -11,6 +11,8 @@ import {
   settlePayments,
   stockToPush,
   varianceCheck,
+  pickBonusScheme,
+  suggestReplenishment,
 } from './channel.rules';
 
 describe('quầy (QT-64..69)', () => {
@@ -125,5 +127,23 @@ describe('nhà phân phối (QT-79..80)', () => {
   it('khoảng thời gian giao nhau', () => {
     expect(overlaps('2026-01-01', null, '2026-06-01', '2026-12-31')).toBe(true);
     expect(overlaps('2026-01-01', '2026-05-31', '2026-06-01', null)).toBe(false);
+  });
+});
+
+describe('Đề xuất nhập và thưởng nhà phân phối', () => {
+  const base = { netSellOut: 90, days: 30, stock: 20, inTransit: 10, targetDays: 20 };
+  it('đủ số ngày mục tiêu, trừ tồn và hàng đang về', () => {
+    expect(suggestReplenishment(base)).toEqual({ perDay: 3, suggested: 30 });
+    expect(suggestReplenishment({ ...base, stock: 100 }).suggested).toBe(0);
+    expect(
+      suggestReplenishment({ ...base, netSellOut: -5, stock: 0, inTransit: 0 }).suggested,
+    ).toBe(0);
+  });
+  it('chọn bậc cao nhất đạt được', () => {
+    const s = [{ minSellOut: 100 }, { minSellOut: 500 }];
+    expect(pickBonusScheme(s, 499)?.minSellOut).toBe(100);
+    expect(pickBonusScheme(s, 500)?.minSellOut).toBe(500);
+    expect(pickBonusScheme(s, 99)).toBeNull();
+    expect(pickBonusScheme([{ minSellOut: 0 }], 0)).toBeNull();
   });
 });

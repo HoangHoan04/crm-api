@@ -9,14 +9,17 @@ import { getFromContainer, MetadataStorage } from 'class-validator';
 import { validationMetadatasToSchemas } from 'class-validator-jsonschema';
 import * as dotenv from 'dotenv';
 import basicAuth from 'express-basic-auth';
-import 'extensionsjs/lib';
 import { I18nService, I18nValidationExceptionFilter } from 'nestjs-i18n';
 import 'reflect-metadata';
 import { addTransactionalDataSource, initializeTransactionalContext } from 'typeorm-transactional';
 import { AppModule } from './app.module';
 import { getExcludePrefixRoutes, GLOBAL_PREFIX } from './common/constants';
 import { HttpExceptionFilter } from './common/systems/exceptions';
-import { LogInterceptor, ResolvePromisesInterceptor } from './common/systems/interceptors';
+import {
+  LogInterceptor,
+  HideCostInterceptor,
+  ResolvePromisesInterceptor,
+} from './common/systems/interceptors';
 import { ValidatePipe } from './common/systems/pipe';
 import { configEnv } from './config/env';
 import { dataSource, SqlFormatter } from './typeorm';
@@ -98,6 +101,7 @@ const bootstrap = async () => {
   );
   app.useGlobalFilters(new I18nValidationExceptionFilter());
   app.useGlobalInterceptors(
+    new HideCostInterceptor(dataSource),
     new ResolvePromisesInterceptor(),
     new ClassSerializerInterceptor(app.get(Reflector)),
   );

@@ -203,19 +203,22 @@ export class LoyaltyProgramEntity extends PrimaryBaseEntity {
   @Column({ type: 'int', default: 12 })
   expiryMonths: number;
   @ApiProperty() @Column({ type: 'date' }) effectiveFrom: string;
+  @ApiPropertyOptional({ description: 'Ngày cuối áp dụng; trống là còn chạy' })
+  @Column({ type: 'date', nullable: true })
+  effectiveTo?: string;
 }
 
-/** Bảng `loyalty_ledger` — Sổ điểm: tích (lô có hạn), đổi, hết hạn, trừ khi trả hàng. */
+/** Bảng `loyalty_ledger` — Sổ điểm: tích (lô có hạn), đổi, hoàn, hết hạn, trừ khi trả hàng. */
 @Entity('loyalty_ledger')
 @Index('ix_loyalty_ledger_customer', ['customerId', 'expiresAt'])
 @Index('ux_loyalty_ledger_earn_ref', ['refType', 'refId', 'entryType'], {
   unique: true,
-  where: `"entryType" = 'earn' AND "isDeleted" = false`,
+  where: `"entryType" = 'earn' AND "reversedAt" IS NULL AND "isDeleted" = false`,
 })
 export class LoyaltyLedgerEntity extends PrimaryBaseEntity {
   @ApiProperty() @Column({ type: 'uuid' }) customerId: string;
   @ApiProperty() @Column({ type: 'uuid' }) programId: string;
-  @ApiProperty({ enum: ['earn', 'redeem', 'expire', 'reverse', 'adjust'] })
+  @ApiProperty({ enum: ['earn', 'redeem', 'refund', 'expire', 'reverse', 'adjust'] })
   @Column({ type: 'varchar', length: 20 })
   entryType: string;
   @ApiProperty() @Column({ type: 'int' }) points: number;
@@ -226,4 +229,12 @@ export class LoyaltyLedgerEntity extends PrimaryBaseEntity {
   @ApiPropertyOptional() @Column({ type: 'varchar', length: 30, nullable: true }) refType?: string;
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) refId?: string;
   @ApiPropertyOptional() @Column({ type: 'varchar', length: 500, nullable: true }) note?: string;
+  @ApiPropertyOptional({ description: 'Các lô đã dùng khi đổi, để hoàn đúng lô khi hủy' })
+  @Column({ type: 'jsonb', nullable: true })
+  lotsUsed?: { id: string; points: number }[];
+  @ApiPropertyOptional({
+    description: 'Thời điểm lô tích bị hủy (hủy phiếu thu, hủy hóa đơn quầy)',
+  })
+  @Column({ type: 'timestamptz', nullable: true })
+  reversedAt?: Date;
 }

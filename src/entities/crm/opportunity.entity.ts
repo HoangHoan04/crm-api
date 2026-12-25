@@ -51,6 +51,14 @@ export class OpportunityEntity extends PrimaryBaseEntity {
   @Column({ type: 'varchar', length: 10, default: 'open' })
   status: string;
 
+  @ApiPropertyOptional({ description: 'Đã nhắc vì lâu không có hoạt động (QT-26)' })
+  @Column({ type: 'timestamptz', nullable: true })
+  staleNotifiedAt?: Date;
+  @ApiPropertyOptional({
+    description: 'Thời điểm vào kho cơ hội chung; trống là không ở kho (QT-26)',
+  })
+  @Column({ type: 'timestamptz', nullable: true })
+  pooledAt?: Date;
   @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) closedAt?: Date;
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) lostReasonId?: string;
   @ApiPropertyOptional()

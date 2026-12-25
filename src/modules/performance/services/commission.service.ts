@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { buildXlsx } from '~/common/helpers/xlsx.helper';
 import { DefTransaction } from '~/common/core/decorator';
 import { getRoleCodes } from '~/common/helpers/role.helper';
 import { scopeOf } from '~/common/helpers/scope.helper';
@@ -310,7 +311,7 @@ export class CommissionService {
   }
 
   /** Tệp chuyển bảng lương (CSV). */
-  async exportCsv(period: string) {
+  async exportExcel(period: string) {
     const p = await this.getPeriod(period);
     if (p.status !== 'approved' && p.status !== 'exported') this.err('commission_not_approved');
     const rows: any[] = await this.entries.query(
@@ -319,14 +320,17 @@ export class CommissionService {
       [p.id],
     );
     await this.periods.update(p.id, { status: 'exported' });
-    const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
-    const csv = [
-      'Ma NV,Ho ten,Ky,Hoa hong',
-      ...rows.map(r =>
-        [esc(r.code), esc(r.fullName), period, Math.round(Number(r.amount))].join(','),
-      ),
-    ].join('\n');
-    return { data: { filename: `hoa-hong-${period}.csv`, content: '\uFEFF' + csv } };
+    const content = await buildXlsx(
+      `Hoa hồng ${period}`,
+      [
+        { header: 'Mã NV', key: 'code', width: 14 },
+        { header: 'Họ tên', key: 'fullName', width: 28 },
+        { header: 'Kỳ', key: 'period', width: 12 },
+        { header: 'Hoa hồng', key: 'amount', width: 18, type: 'money' },
+      ],
+      rows.map(r => ({ ...r, period, amount: Math.round(Number(r.amount)) })),
+    );
+    return { data: { filename: `hoa-hong-${period}.xlsx`, encoding: 'base64', content } };
   }
 
   async listPeriods() {

@@ -148,7 +148,10 @@ export class CampaignService {
         await this.members.update(m.id, { status: 'blocked', blockReason: 'not_found' });
         continue;
       }
-      const r = await this.messaging.sendTo(user, s, c.channel, c.purpose, c.messageBody, c.id);
+      const r = await this.messaging.sendTo(user, s, c.channel, c.purpose, c.messageBody, {
+        campaignId: c.id,
+        subject: c.name,
+      });
       if (r.allowed) {
         await this.members.update(m.id, {
           status: 'sent',

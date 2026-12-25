@@ -16,3 +16,8 @@ export * from './channel.entity';
 export * from './finance.entity';
 export * from './performance.entity';
 export * from './engagement.entity';
+export * from './notification.entity';
+export * from './call-center.entity';
+export * from './automation.entity';
+export * from './lead-intake.entity';
+export * from './warranty.entity';

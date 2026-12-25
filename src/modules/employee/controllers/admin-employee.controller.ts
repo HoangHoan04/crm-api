@@ -15,16 +15,21 @@ import {
   ChangePasswordEmployeeDto,
   CreateEmployeeDto,
   FilterEmployeeDto,
+  HandoverDto,
   UpdateEmployeeDto,
 } from '../dto';
 import { EmployeeService } from '../employee.service';
+import { HandoverService } from '../handover.service';
 
 @ApiBearerAuth()
 @ApiTags('Admin - Employees')
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @DefController('employees')
 export class AdminEmployeeController {
-  constructor(private readonly service: EmployeeService) {}
+  constructor(
+    private readonly service: EmployeeService,
+    private readonly handover: HandoverService,
+  ) {}
 
   @DefPost()
   @ApiOperation({ summary: 'Tạo mới nhân viên' })
@@ -76,6 +81,16 @@ export class AdminEmployeeController {
   @ApiOperation({ summary: 'Ngưng hoạt động nhân viên' })
   async deactivate(@Param('id') id: string, @CurrentUser() user: UserDto) {
     return await this.service.deactivate(user, id);
+  }
+
+  @DefGet(':id/holdings', { summary: 'Việc nhân viên đang giữ (QT-21)' })
+  holdings(@Param('id') id: string) {
+    return this.handover.holdings(id);
+  }
+
+  @DefPost(':id/handover', { summary: 'Bàn giao toàn bộ việc cho người khác' })
+  handoverAll(@Param('id') id: string, @Body() dto: HandoverDto, @CurrentUser() user: UserDto) {
+    return this.handover.handover(user, id, dto);
   }
 
   @DefPut('activate/:id')

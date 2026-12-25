@@ -14,7 +14,9 @@ import {
   QuotationEntity,
 } from '~/entities';
 import { DiscountApprovalRuleRepo, QuotationLineRepo, QuotationRepo } from '~/repositories';
+import { LoyaltyService } from '../../engagement/services/loyalty.service';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
+import { NotificationService } from '../../notification/services/notification.service';
 import { NumberSeriesService } from '../../number-series/number-series.service';
 import { QuotationFilterDto, SaveQuotationDto } from '../dto';
 import {
@@ -41,6 +43,8 @@ export class QuotationService {
     private readonly numberSeries: NumberSeriesService,
     private readonly i18n: I18nCustomService,
     private readonly log: SalesLogService,
+    private readonly loyalty: LoyaltyService,
+    private readonly notices: NotificationService,
   ) {}
 
   private err(key: string): never {
@@ -117,14 +121,17 @@ export class QuotationService {
         unitCost: pr.unitCost,
       };
     });
-    const totals = computeDocument(inputs, dto.orderDiscountPercent ?? 0);
+    let totals = computeDocument(inputs, dto.orderDiscountPercent ?? 0);
+    const redeem = await this.loyalty.quoteRedeem(customerId, dto.redeemPoints, totals.netAmount);
+    if (redeem.points)
+      totals = computeDocument(inputs, dto.orderDiscountPercent ?? 0, redeem.amount);
     const level = requiredApprovalLevel(
       totals.totalDiscountPercent,
       totals.belowFloor,
       await this.rules(),
     );
     const priceListId = Object.values(prices).find(p => p.priceListId)?.priceListId ?? null;
-    return { totals, level, priceListId, byId, prices };
+    return { totals, level, priceListId, byId, prices, redeemPoints: redeem.points };
   }
 
   private async writeLines(
@@ -172,6 +179,8 @@ export class QuotationService {
       lineDiscountAmount: t.lineDiscountAmount,
       orderDiscountPercent: t.orderDiscountPercent,
       orderDiscountAmount: t.orderDiscountAmount,
+      redeemPoints: built.redeemPoints,
+      redeemAmount: t.redeemAmount,
       netAmount: t.netAmount,
       taxAmount: t.taxAmount,
       grandTotal: t.grandTotal,
@@ -289,6 +298,7 @@ export class QuotationService {
         ? `Báo giá ${this.label(q)} trong mức tự quyết, tự duyệt`
         : `Gửi duyệt báo giá ${this.label(q)} (mức ${q.requiredApprovalLevel})`,
     );
+    if (!auto) await this.notifyApprovers(user, q);
     return {
       message: this.i18n.commonTranslate(auto ? 'quotation_auto_approved' : 'quotation_submitted'),
       data: { status: auto ? 'approved' : 'pending' },
@@ -300,6 +310,30 @@ export class QuotationService {
     const roles = await getRoleCodes(this.repo.manager, user.id);
     if (!canApprove(q.requiredApprovalLevel, roles, rules, user.isAdmin))
       this.err('no_approve_permission');
+    // QT-56: người lập hoặc người phụ trách không tự duyệt.
+    if (user.isAdmin) return;
+    if (q.createdBy === user.id || (user.employeeId && q.ownerEmployeeId === user.employeeId))
+      this.err('self_approval_forbidden');
+  }
+
+  private notice(q: QuotationEntity, title: string, body?: string) {
+    return { kind: 'approval' as const, title, body, refType: 'quotation', refId: q.id };
+  }
+
+  /** Báo cho các vai trò đủ mức duyệt. */
+  private async notifyApprovers(user: UserDto, q: QuotationEntity) {
+    const roles = (await this.rules())
+      .filter(r => r.level === q.requiredApprovalLevel && r.approverRoleCode)
+      .map(r => r.approverRoleCode!);
+    await this.notices.toRoles(
+      roles,
+      this.notice(
+        q,
+        `Báo giá ${this.label(q)} chờ duyệt`,
+        `Người gửi: ${user.name ?? user.username}`,
+      ),
+      user.id,
+    );
   }
 
   @DefTransaction()
@@ -315,6 +349,11 @@ export class QuotationService {
     });
     await this.log.approval(user, DOC, id, 'approve', q.requiredApprovalLevel, comment);
     await this.log.action(user, 'QuotationEntity', id, 'UPDATE', `Duyệt báo giá ${this.label(q)}`);
+    await this.notices.toEmployees(
+      [q.ownerEmployeeId],
+      this.notice(q, `Báo giá ${this.label(q)} đã được duyệt`, comment),
+      user.id,
+    );
     return { message: this.i18n.commonTranslate('update_success') };
   }
 
@@ -332,6 +371,11 @@ export class QuotationService {
       id,
       'UPDATE',
       `Trả lại báo giá ${this.label(q)}: ${comment}`,
+    );
+    await this.notices.toEmployees(
+      [q.ownerEmployeeId],
+      this.notice(q, `Báo giá ${this.label(q)} bị trả lại`, comment),
+      user.id,
     );
     return { message: this.i18n.commonTranslate('update_success') };
   }

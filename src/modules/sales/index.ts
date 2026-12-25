@@ -1,3 +1,4 @@
+import { EngagementModule } from '../engagement';
 import { FinanceModule } from '../finance';
 import { PerformanceModule } from '../performance';
 import { MiddlewareConsumer, NestModule } from '@nestjs/common';
@@ -17,6 +18,7 @@ import {
 } from '~/repositories';
 import { TypeOrmExModule } from '~/typeorm';
 import { ActionLogModule } from '../action-log';
+import { NotificationModule } from '../notification';
 import { NumberSeriesModule } from '../number-series';
 import { CustomerCreditService } from './services/customer-credit.service';
 import { PriceListService } from './services/price-list.service';
@@ -45,6 +47,7 @@ const services = [
   providers: services,
   imports: [
     FinanceModule,
+    EngagementModule,
     PerformanceModule,
     TypeOrmExModule.forCustomRepository([
       ProductRepo,
@@ -61,6 +64,7 @@ const services = [
     ]),
     ActionLogModule,
     NumberSeriesModule,
+    NotificationModule,
   ],
   exports: services,
 })

@@ -23,6 +23,7 @@ import { CampaignService } from './services/campaign.service';
 import { ConsentService } from './services/consent.service';
 import { DataRequestService } from './services/data-request.service';
 import { DncService } from './services/dnc.service';
+import { MessageProviderService } from './services/message-provider.service';
 import { MessagingService } from './services/messaging.service';
 import { SendingRuleService } from './services/sending-rule.service';
 import { SubjectService } from './services/subject.service';
@@ -34,6 +35,7 @@ import { SubjectService } from './services/subject.service';
     ConsentService,
     DncService,
     SendingRuleService,
+    MessageProviderService,
     MessagingService,
     CampaignService,
     DataRequestService,
