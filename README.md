@@ -1,110 +1,133 @@
-# crm-api
+# CRM API
 
-API cho phân hệ CRM (quản lý quan hệ khách hàng), viết theo cấu trúc chuẩn của `picksport-api`:
-NestJS 11 · TypeORM · PostgreSQL 16 · Redis cache · JWT · nestjs-i18n (vi/en).
+Máy chủ của phân hệ **CRM** (quản lý quan hệ khách hàng) trong bộ ERP. API bao trùm cả vòng đời khách hàng: tìm kiếm tiềm năng, báo giá, đơn hàng, công nợ, chăm sóc sau bán, tiếp thị, tổng đài, bán tại quầy, sàn thương mại điện tử và nhà phân phối.
 
-Mã trong code (NV-xx, QT-xx) trỏ về đúng mục trong tài liệu phân tích nghiệp vụ CRM.
+Viết bằng NestJS 11, TypeORM, PostgreSQL 16 và Redis. Thông báo có tiếng Việt và tiếng Anh.
 
+- Trang quản trị cho văn phòng: [crm-admin](https://github.com/HoangHoan04/crm-admin)
+- Ứng dụng cho nhân viên đi thị trường: [crm-mobile](https://github.com/HoangHoan04/crm-mobile)
+
+Mã trong code và tài liệu (NV-xx, QT-xx) trỏ về đúng mục trong tài liệu phân tích nghiệp vụ CRM.
+
+## Tính năng
+
+| Nhóm                 | Nội dung                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Tiềm năng và cơ hội  | Chấm điểm và chia tự động, thu hồi khi quá hạn liên hệ, giai đoạn cơ hội, dự báo doanh số, bể cơ hội chung |
+| Báo giá và đơn hàng  | Bảng giá theo khách và bậc số lượng, duyệt chiết khấu nhiều cấp, kiểm tra hạn mức nợ khi xác nhận đơn      |
+| Tài chính            | Hợp đồng, hóa đơn, phiếu thu, trả hàng, tuổi nợ và nhắc nợ tự động                                         |
+| Chăm sóc khách hàng  | Phiếu yêu cầu, cam kết thời hạn (SLA) theo giờ làm việc, bảo hành                                          |
+| Dữ liệu cá nhân      | Đồng ý nhận tin, danh sách không quảng cáo, giới hạn gửi, yêu cầu của chủ thể dữ liệu                      |
+| Tiếp thị và tổng đài | Chiến dịch, kịch bản tự động, so sánh A/B, ghi công chiến dịch; cuộc gọi, danh sách gọi ra, ghi âm         |
+| Kênh bán             | Bán tại quầy, sàn thương mại điện tử, nhà phân phối và cổng riêng cho nhà phân phối                        |
+| Đội ngũ              | Tuyến và viếng thăm, nhóm bán, chỉ tiêu, hoa hồng, RFM, tích điểm                                          |
+| Quản trị             | Vai trò, phạm vi dữ liệu theo người và nhóm, nhật ký, báo cáo, xuất dữ liệu có kiểm soát                   |
+
+### Chưa có
+
+- Kết nối API thật của các sàn thương mại điện tử: đơn sàn đang nhận qua API `ingest`.
+- Hóa đơn điện tử: hệ thống ghi số và ký hiệu hóa đơn, chưa phát hành.
+- Trừ tồn kho công ty và liên kết với WMS, HRM, phần mềm kế toán.
+- Email, SMS, Zalo, tổng đài chỉ hoạt động khi đã cấu hình cổng gửi. Chưa cấu hình thì chỉ ghi nhật ký.
 
 > Việc cần làm tay trước khi chạy thật: xem [VIEC_CAN_LAM_TAY.md](VIEC_CAN_LAM_TAY.md).
 
-## Lộ trình
-
-| Mã | Hạng mục | Trạng thái |
-|---|---|---|
-| CRM-01 | Phân tích nghiệp vụ | Xong |
-| CRM-02 | Thiết kế CSDL | Chờ review |
-| CRM-03 | Setup: repo, CI, migration đầu | **Xong** |
-| CRM-04 | Tiềm năng & cơ hội | **Xong phần API lõi** |
-| CRM-05 | Báo giá & đơn hàng | **Xong** |
-| CRM-06 | Chăm sóc khách hàng (ticket, SLA) | **Xong** |
-| CRM-07 | Dữ liệu cá nhân (đồng ý, yêu cầu của chủ thể dữ liệu) | **Xong** |
-| CRM-08 | Kênh bán (sàn, POS, nhà phân phối) | **Xong** |
-| CRM-09 | Hợp đồng, hóa đơn, công nợ, thu tiền, trả hàng | **Xong** |
-| CRM-10 | Nhóm, chỉ tiêu, hoa hồng | **Xong** |
-| CRM-11 | Hoạt động, RFM, tích điểm | **Xong** |
-| CRM-12 | Đi tuyến, check-in | **Xong** |
-| CRM-13 | Báo cáo, hiệu quả chiến dịch, phạm vi dữ liệu, bảo mật | **Xong** |
-| Bổ sung | Tổng đài (NV-15), tiếp thị tự động (NV-16), cổng nhà phân phối, bảo hành, gộp hồ sơ, bể cơ hội, thông báo đẩy | **Xong** |
-
 ## Chạy trên máy
 
+Cần Node.js 22, Yarn và Docker (cho PostgreSQL và Redis).
+
 ```bash
-cp .env.example .env          # điền JWT_SECRET, ADMIN_PASSWORD, SWAGGER_PASSWORD
+cp .env.example .env          # điền JWT_SECRET, ADMIN_PASSWORD (từ 8 ký tự), SWAGGER_PASSWORD
 yarn install
 yarn infra:up                 # PostgreSQL 16 + Redis bằng docker compose
 yarn migration:run            # tạo bảng + dữ liệu danh mục mặc định
-yarn seed:admin               # tạo tài khoản quản trị đầu tiên từ ADMIN_USERNAME / ADMIN_PASSWORD
+yarn seed:admin               # tạo tài khoản quản trị từ ADMIN_USERNAME / ADMIN_PASSWORD
 yarn start:dev
 ```
 
-Swagger: `http://localhost:4041/swagger` (basic auth theo `SWAGGER_USER` / `SWAGGER_PASSWORD`).
-API nghiệp vụ nằm dưới `/api/admin/...`, cần header `Authorization: Bearer <token>` và `tokenid`.
+- API: `http://localhost:4041`. Swagger: `http://localhost:4041/swagger`, đăng nhập bằng `SWAGGER_USER` / `SWAGGER_PASSWORD`.
+- API nghiệp vụ nằm dưới `/api/admin/...`, cần header `Authorization: Bearer <token>` và `tokenid`.
+- Chọn ngôn ngữ thông báo bằng header `x-lang: vi` hoặc `x-lang: en`.
+
+## Cấu hình chính
+
+Toàn bộ biến có chú thích trong `.env.example`. Các biến hay cần sửa:
+
+| Biến                                              | Ý nghĩa                                  |
+| ------------------------------------------------- | ---------------------------------------- |
+| `DB_PRIMARY_*`, `REDIS_*`                         | Kết nối PostgreSQL và Redis              |
+| `JWT_SECRET`, `JWT_EXPIRY`                        | Khóa ký và thời hạn token                |
+| `SMTP_*`, `EMAIL_*`                               | Gửi email                                |
+| `SMS_GATEWAY_*`, `ZALO_GATEWAY_*`                 | Cổng gửi SMS và Zalo                     |
+| `CALL_GATEWAY_*`, `CALL_WEBHOOK_SECRET`           | Tổng đài: gọi ra và nhận sự kiện         |
+| `UPLOAD_DIR`, `PUBLIC_BASE_URL`                   | Nơi lưu tệp và địa chỉ công khai của API |
+| `LEAD_*`, `OPPORTUNITY_*`, `TICKET_*`, `CREDIT_*` | Số giờ, số ngày trong quy tắc nghiệp vụ  |
+
+Nếu chạy nhiều bản API cùng lúc, chỉ để một bản chạy tác vụ định kỳ. Các bản còn lại đặt `true` cho `SLA_MONITOR_DISABLED`, `LEAD_MONITOR_DISABLED`, `COLLECTION_CRON_DISABLED`, `CONTRACT_CRON_DISABLED`, `RFM_MONTHLY_DISABLED`, `LOYALTY_EXPIRE_DISABLED`, `AUTOMATION_DISABLED` và `PUSH_DISABLED`.
 
 ## Cấu trúc
 
 ```
 src/
-├── common/            # decorator (DefController, DefTransaction…), guard, enum, helper
-├── entities/
-│   ├── base.entity.ts # 10 cột kế thừa: id, createdBy, createdDate, updatedBy, updatedDate,
-│   │                  # isDeleted, isActive, deletedAt, deletedBy, version + CHECK xóa mềm
-│   ├── auth/          # users, roles, employees (bản tham chiếu nhân viên từ HRM)
-│   ├── system/        # app_settings, number_series
-│   └── crm/           # lead_sources, reason_codes, customer_groups, territories,
-│                      # sales_stages, customers, contacts, leads, opportunities, opportunity_stage_logs
-├── repositories/      # @CustomRepository, kế thừa PrimaryRepo
-├── modules/
-│   ├── admin/         # gom toàn bộ controller dưới prefix /admin
-│   ├── catalog/       # danh mục dùng chung (BaseCatalogService)
-│   ├── customer/      # khách hàng + liên hệ, kiểm tra trùng
-│   ├── lead/          # tiềm năng: giao, liên hệ, nuôi dưỡng, loại, chuyển đổi
-│   ├── opportunity/   # cơ hội: giai đoạn, chốt thắng/thua, mở lại, dự báo
-│   ├── number-series/ # đánh số KH/TN/CH theo tháng, khóa dòng chống trùng số
-│   └── auth, role, employee, action-log, app-setting, email, cache …
-├── migrations/        # InitCrmSchema + SeedCrmMasterData
+├── common/            # decorator, guard, interceptor, enum, hàm dùng chung
+├── entities/          # auth (tài khoản, vai trò, nhân viên), system, crm
+├── repositories/      # truy cập dữ liệu
+├── modules/           # nghiệp vụ, mỗi nhóm một thư mục
+│   ├── lead, opportunity, customer, sales, catalog
+│   ├── support, warranty, call-center, privacy, automation
+│   ├── channel, finance, performance, engagement, report
+│   ├── auth, role, employee, notification, action-log, app-setting…
+│   ├── admin/         # gom controller dưới /api/admin
+│   └── public/        # API không cần đăng nhập
+├── migrations/        # migration và dữ liệu danh mục mặc định
 └── assets/locales/    # thông báo vi/en
 ```
 
-## Quy ước CSDL
+## Quy ước cơ sở dữ liệu
 
-- Bảng snake_case số nhiều, cột camelCase (như picksport).
+- Bảng đặt tên snake_case số nhiều, cột đặt tên camelCase.
 - `isDeleted = true`: ẩn khỏi mọi màn hình. `isActive = false`: ngừng dùng nhưng vẫn giữ lịch sử.
 - Ràng buộc duy nhất là chỉ mục một phần `WHERE "isDeleted" = false`, xóa mềm xong có thể tạo lại mã cũ.
-- Quy tắc quan trọng có CHECK ở CSDL (Thắng = 100%, Thua = 0%, loại tiềm năng phải có lý do…).
-- Sửa entity xong: `yarn migration:generate` rồi đổi tên file. CI báo lỗi nếu entity lệch với migration.
+- Quy tắc quan trọng có CHECK ở cơ sở dữ liệu (Thắng = 100%, Thua = 0%, loại tiềm năng phải có lý do…).
+- Sửa entity xong: chạy `yarn migration:generate` rồi đổi tên file. CI báo lỗi nếu entity lệch với migration.
 
-## API CRM-04
+## API theo nghiệp vụ
 
-| Nhóm | Đường dẫn | Ghi chú |
-|---|---|---|
-| Danh mục | `/lead-sources`, `/reason-codes`, `/customer-groups`, `/territories`, `/sales-stages` | CRUD, bật/tắt, xóa mềm; đang dùng thì chỉ cho ngừng dùng |
-| Khách hàng | `/customers` | Mã số thuế duy nhất, chuẩn hóa điện thoại, trả kèm hồ sơ có thể trùng, bàn giao kèm cơ hội đang mở |
-| Liên hệ | `/customers/:id/contacts`, `/customers/contacts/:contactId` | Mỗi khách một liên hệ chính |
-| Tiềm năng | `/leads` | `assign`, `contacted`, `qualify`, `nurture` (phải có ngày), `disqualify` (phải có lý do), `convert` |
-| Cơ hội | `/opportunities` | `stage`, `close-date` (ghi lý do, đếm số lần lùi), `won`, `lost` (phải có lý do), `reopen`, `forecast` |
+Các đường dẫn dưới đây nằm sau `/api/admin`, trừ nhóm Công khai.
 
-## API CRM-05
+### Danh mục, khách hàng, tiềm năng, cơ hội
 
-| Nhóm | Đường dẫn | Ghi chú |
-|---|---|---|
-| Hàng hóa, điều khoản | `/products`, `/payment-terms` | Danh mục; hàng hóa sau này đồng bộ từ Kho vận |
-| Ma trận duyệt | `GET/PUT /discount-approval-rules` | Mặc định ≤5% tự quyết, ≤10% trưởng nhóm, ≤15% GĐ kinh doanh, còn lại và dưới giá sàn: giám đốc |
-| Bảng giá | `/price-lists`, `/price-lists/lookup` | Nháp → duyệt; ưu tiên giá riêng khách → loại khách → chung; bậc số lượng; giá sàn |
-| Hạn mức nợ | `/customer-credits/:customerId` | Kế toán công nợ/giám đốc đặt; người phụ trách khách không tự đặt |
-| Báo giá | `/quotations` | `preview`, `submit`, `approve`, `return`, `recall`, `sent`, `accept`, `reject`, `extend`, `revise`, `order` |
-| Đơn hàng | `/sales-orders` | `confirm` (kiểm tra hạn mức → tạm giữ), `release-hold`, `delivery`, `close` |
+| Nhóm       | Đường dẫn                                                                             | Ghi chú                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Danh mục   | `/lead-sources`, `/reason-codes`, `/customer-groups`, `/territories`, `/sales-stages` | CRUD, bật/tắt, xóa mềm; đang dùng thì chỉ cho ngừng dùng                                               |
+| Khách hàng | `/customers`                                                                          | Mã số thuế duy nhất, chuẩn hóa điện thoại, trả kèm hồ sơ có thể trùng, bàn giao kèm cơ hội đang mở     |
+| Liên hệ    | `/customers/:id/contacts`, `/customers/contacts/:contactId`                           | Mỗi khách một liên hệ chính                                                                            |
+| Tiềm năng  | `/leads`                                                                              | `assign`, `contacted`, `qualify`, `nurture` (phải có ngày), `disqualify` (phải có lý do), `convert`    |
+| Cơ hội     | `/opportunities`                                                                      | `stage`, `close-date` (ghi lý do, đếm số lần lùi), `won`, `lost` (phải có lý do), `reopen`, `forecast` |
 
-Vai trò tạo sẵn: `NHAN_VIEN_KD`, `TRUONG_NHOM`, `GD_KINH_DOANH`, `GIAM_DOC`, `KE_TOAN_CONG_NO`.
+Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng tiềm năng, nên bấm hai lần không tạo hai khách.
+
+### Báo giá và đơn hàng
+
+| Nhóm                 | Đường dẫn                             | Ghi chú                                                                                                     |
+| -------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Hàng hóa, điều khoản | `/products`, `/payment-terms`         | Danh mục; hàng hóa sau này đồng bộ từ Kho vận                                                               |
+| Ma trận duyệt        | `GET/PUT /discount-approval-rules`    | Mặc định ≤5% tự quyết, ≤10% trưởng nhóm, ≤15% GĐ kinh doanh, còn lại và dưới giá sàn: giám đốc              |
+| Bảng giá             | `/price-lists`, `/price-lists/lookup` | Nháp → duyệt; ưu tiên giá riêng khách → loại khách → chung; bậc số lượng; giá sàn                           |
+| Hạn mức nợ           | `/customer-credits/:customerId`       | Kế toán công nợ/giám đốc đặt; người phụ trách khách không tự đặt                                            |
+| Báo giá              | `/quotations`                         | `preview`, `submit`, `approve`, `return`, `recall`, `sent`, `accept`, `reject`, `extend`, `revise`, `order` |
+| Đơn hàng             | `/sales-orders`                       | `confirm` (kiểm tra hạn mức → tạm giữ), `release-hold`, `delivery`, `close`                                 |
+
+Vai trò tạo sẵn: `NHAN_VIEN_KD`, `TRUONG_NHOM`, `GD_KINH_DOANH`, `GIAM_DOC`, `KE_TOAN_CONG_NO`, `CSKH`, `MARKETING`, `BAO_VE_DU_LIEU`, `THU_NGAN`, `QUAN_LY_CUA_HANG`, `NV_SAN_TMDT`, `QUAN_LY_KENH`.
 Gán vai trò cho nhân viên ở màn Nhân sự của crm-admin. Tài khoản quản trị (`isAdmin`) làm được mọi bước.
 
-## API CRM-06
+### Chăm sóc khách hàng
 
-| Nhóm | Đường dẫn | Ghi chú |
-|---|---|---|
-| Lịch làm việc | `/business-calendars`, `PUT /business-calendars/:id/holidays` | Khung giờ theo thứ, múi giờ, ngày nghỉ |
-| Cam kết SLA | `/sla-policies` | Một cam kết đang dùng cho mỗi mức ưu tiên; phút tính theo giờ làm việc |
-| Phiếu yêu cầu | `/tickets` | `comments` (reply/internal/auto/customer), `assign`, `priority`, `wait`, `resume`, `resolve`, `close`, `reopen`, `csat`, `summary`, `open-complaint/:customerId` |
+| Nhóm          | Đường dẫn                                                     | Ghi chú                                                                                                                                                          |
+| ------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lịch làm việc | `/business-calendars`, `PUT /business-calendars/:id/holidays` | Khung giờ theo thứ, múi giờ, ngày nghỉ                                                                                                                           |
+| Cam kết SLA   | `/sla-policies`                                               | Một cam kết đang dùng cho mỗi mức ưu tiên; phút tính theo giờ làm việc                                                                                           |
+| Phiếu yêu cầu | `/tickets`                                                    | `comments` (reply/internal/auto/customer), `assign`, `priority`, `wait`, `resume`, `resolve`, `close`, `reopen`, `csat`, `summary`, `open-complaint/:customerId` |
 
 - Hạn phản hồi và giải quyết = thời điểm nhận + số phút làm việc của cam kết, bỏ qua ngoài giờ, nghỉ trưa, ngày lễ.
 - Chờ khách (bắt buộc ghi chờ gì) thì dừng đồng hồ giải quyết; phút dừng được cộng vào hạn (QT-45).
@@ -113,18 +136,16 @@ Gán vai trò cho nhân viên ở màn Nhân sự của crm-admin. Tài khoản 
 - Mở lại trong `TICKET_REOPEN_DAYS` ngày (mặc định 7), quá hạn thì tạo phiếu mới có `parentTicketId` (QT-48).
 - Seed sẵn lịch "Giờ hành chính" và ngày lễ dương lịch 2027; **Tết Nguyên đán, Giỗ Tổ và ngày nghỉ bù phải tự thêm** theo thông báo hằng năm.
 
-Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng tiềm năng, nên bấm hai lần không tạo hai khách.
+### Dữ liệu cá nhân và gửi tin
 
-## API CRM-07
-
-| Nhóm | Đường dẫn | Ghi chú |
-|---|---|---|
-| Đồng ý | `/consents` | `grant` (bắt buộc nguồn và nội dung đã đồng ý), `revoke`, `subject/:type/:id`, `:id/history`, `summary` |
-| Không quảng cáo | `/do-not-contact` | Thêm lẻ, `import` hàng loạt; số điện thoại chuẩn hóa nên +84… và 0… là một |
-| Giới hạn gửi | `/sending-rules` | Có ngày hiệu lực; thêm bản mới thì bản cũ hết hiệu lực hôm trước (QT-61) |
-| Gửi tin | `/messages` | `check` (xem có được gửi không), `send`, nhật ký `pagination` |
-| Chiến dịch | `/campaigns` | Thêm người nhận theo danh sách hoặc loại khách, `run`, `complete`, `cancel` |
-| Yêu cầu dữ liệu | `/data-requests` | `acknowledge`, `extend` (một lần), `complete`, `reject`, `export` (bản sao dữ liệu), `summary` |
+| Nhóm            | Đường dẫn         | Ghi chú                                                                                                 |
+| --------------- | ----------------- | ------------------------------------------------------------------------------------------------------- |
+| Đồng ý          | `/consents`       | `grant` (bắt buộc nguồn và nội dung đã đồng ý), `revoke`, `subject/:type/:id`, `:id/history`, `summary` |
+| Không quảng cáo | `/do-not-contact` | Thêm lẻ, `import` hàng loạt; số điện thoại chuẩn hóa nên +84… và 0… là một                              |
+| Giới hạn gửi    | `/sending-rules`  | Có ngày hiệu lực; thêm bản mới thì bản cũ hết hiệu lực hôm trước (QT-61)                                |
+| Gửi tin         | `/messages`       | `check` (xem có được gửi không), `send`, nhật ký `pagination`                                           |
+| Chiến dịch      | `/campaigns`      | Thêm người nhận theo danh sách hoặc loại khách, `run`, `complete`, `cancel`                             |
+| Yêu cầu dữ liệu | `/data-requests`  | `acknowledge`, `extend` (một lần), `complete`, `reject`, `export` (bản sao dữ liệu), `summary`          |
 
 - Mọi tin đi qua một cổng kiểm tra: có địa chỉ → chưa rút đồng ý → đã đồng ý quảng cáo kênh đó → không trong danh sách không quảng cáo → không đang khiếu nại → trong khung giờ → chưa đủ số tin 24 giờ (cộng mọi chiến dịch). Bị chặn vẫn ghi nhật ký kèm lý do.
 - Tin phục vụ giao dịch (`purpose = service`) không cần đồng ý quảng cáo (QT-59).
@@ -135,18 +156,18 @@ Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng ti�
 - Gửi thật qua `MessageProviderService` (SMTP, cổng SMS/Zalo) khi đã đặt biến môi trường; kênh chưa cấu hình chỉ ghi nhật ký với mã `local-…`.
 - Đường dẫn trong tin được đổi sang địa chỉ đếm bấm; tin quảng cáo kèm đường dẫn từ chối nhận tin.
 
-## API CRM-08
+### Kênh bán
 
-| Nhóm | Đường dẫn | Ghi chú |
-|---|---|---|
-| Quầy | `/pos-profiles` | Mỗi quầy có khách lẻ riêng, mức chênh lệch tiền mặt cho phép |
-| Ca | `/pos-shifts` | `open`, `current`, `cash-move`, `close` (nhập số thực đếm), `:id/approve` |
-| Hóa đơn quầy | `/pos-sales` | `quote` (tính tiền giỏ hàng, không lưu), bán (giá lấy từ bảng giá), `:id/return`, `:id/cancel` |
-| Gian hàng sàn | `/marketplace-shops` | Ghép mã `:id/maps`, tính tồn đẩy lên sàn `:id/stock-push` |
-| Đơn sàn | `/marketplace-orders` | `ingest`, `status`, `:id/receive-return`, `summary`; lọc `needsMapping`, `unpaidOverdue` |
-| Đối soát sàn | `/marketplace-settlements` | Nhập kỳ sàn trả tiền, so từng đơn |
-| Nhà phân phối | `/distributors` | Hồ sơ, gán điểm bán, `stock-moves`, `stock-report?from&to` |
-| Đơn bán ra | `/distributor-orders` | Tạo, `confirm` (kiểm tồn), `deliver`, `return`, `cancel` |
+| Nhóm          | Đường dẫn                  | Ghi chú                                                                                        |
+| ------------- | -------------------------- | ---------------------------------------------------------------------------------------------- |
+| Quầy          | `/pos-profiles`            | Mỗi quầy có khách lẻ riêng, mức chênh lệch tiền mặt cho phép                                   |
+| Ca            | `/pos-shifts`              | `open`, `current`, `cash-move`, `close` (nhập số thực đếm), `:id/approve`                      |
+| Hóa đơn quầy  | `/pos-sales`               | `quote` (tính tiền giỏ hàng, không lưu), bán (giá lấy từ bảng giá), `:id/return`, `:id/cancel` |
+| Gian hàng sàn | `/marketplace-shops`       | Ghép mã `:id/maps`, tính tồn đẩy lên sàn `:id/stock-push`                                      |
+| Đơn sàn       | `/marketplace-orders`      | `ingest`, `status`, `:id/receive-return`, `summary`; lọc `needsMapping`, `unpaidOverdue`       |
+| Đối soát sàn  | `/marketplace-settlements` | Nhập kỳ sàn trả tiền, so từng đơn                                                              |
+| Nhà phân phối | `/distributors`            | Hồ sơ, gán điểm bán, `stock-moves`, `stock-report?from&to`                                     |
+| Đơn bán ra    | `/distributor-orders`      | Tạo, `confirm` (kiểm tồn), `deliver`, `return`, `cancel`                                       |
 
 - Quầy: một thu ngân một ca, một quầy một ca (chỉ mục duy nhất trong CSDL); không ca không bán; thu ngân không thấy số hệ thống khi ca đang mở; chênh lệch vượt mức phải ghi lý do; quản lý duyệt, không tự duyệt; giảm giá tay và hủy hóa đơn cần vai trò `QUAN_LY_CUA_HANG`; trả hàng hoàn đúng hình thức đã trả; gửi lại cùng `clientRef` không tạo trùng.
 - Sàn: chống trùng theo gian hàng + mã đơn; mã chưa ghép vào hàng chờ, ghép xong tự giải phóng; trạng thái chỉ tiến, không lùi; sàn báo hoàn chỉ là "đang hoàn" tới khi kho nhận; giá trị bán = tiền hàng − người bán giảm, phí sàn ghi riêng; đơn không có khách dùng khách chung của gian hàng.
@@ -154,40 +175,40 @@ Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng ti�
 - Cổng nhà phân phối `/portal` (QT-83), thưởng `/distributor-bonuses`, tài khoản cổng `/distributor-accounts`.
 - Chưa làm: trừ tồn kho công ty và hóa đơn điện tử (thuộc hệ thống kho/kế toán), kết nối API thật của sàn.
 
-## API CRM-09 (tài chính)
+### Tài chính
 
-| Nhóm | Đường dẫn | Ghi chú |
-|---|---|---|
-| Hợp đồng | `/contracts` | Tạo từ báo giá đã chấp nhận hoặc nhập tay; `review`, `sign`, `terminate`, `renew`; ký xong không sửa |
-| Hóa đơn | `/invoices` | Giao hàng tự sinh đề nghị; `:id/issue` ghi số + ký hiệu (không trùng), tính hạn theo điều khoản, tự gắn tiền cọc; `aging`, `statement/:customerId`, `notes`, `collection-run` |
-| Phiếu thu | `/payments` | Gắn vào từng hóa đơn (QT-39), phần dư là trả trước; tiền cọc gắn `salesOrderId`; `allocate`, `cancel` |
-| Trả hàng | `/sales-returns` | Không vượt số đã giao (QT-38), giá trả = giá thực bán (QT-37); `approve` (không tự duyệt), `receive`, `complete` → hóa đơn giảm |
+| Nhóm      | Đường dẫn        | Ghi chú                                                                                                                                                                       |
+| --------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hợp đồng  | `/contracts`     | Tạo từ báo giá đã chấp nhận hoặc nhập tay; `review`, `sign`, `terminate`, `renew`; ký xong không sửa                                                                          |
+| Hóa đơn   | `/invoices`      | Giao hàng tự sinh đề nghị; `:id/issue` ghi số + ký hiệu (không trùng), tính hạn theo điều khoản, tự gắn tiền cọc; `aging`, `statement/:customerId`, `notes`, `collection-run` |
+| Phiếu thu | `/payments`      | Gắn vào từng hóa đơn (QT-39), phần dư là trả trước; tiền cọc gắn `salesOrderId`; `allocate`, `cancel`                                                                         |
+| Trả hàng  | `/sales-returns` | Không vượt số đã giao (QT-38), giá trả = giá thực bán (QT-37); `approve` (không tự duyệt), `receive`, `complete` → hóa đơn giảm                                               |
 
 - Hạn mức: nợ dự kiến = phần chưa xuất hóa đơn của đơn mở + hóa đơn chưa thu − tiền trả trước. Xác nhận đơn bị giữ khi vượt hạn mức hoặc có nợ quá hạn hơn `CREDIT_OVERDUE_HOLD_DAYS` ngày (QT-33).
 - Tuổi nợ: sắp đến hạn 5 ngày tự nhắc; 1–30 ngày giao người phụ trách gọi; 31–60 báo trưởng nhóm; trên 60 báo kế toán trưởng. Mỗi mốc chỉ tạo việc một lần.
 
-## API CRM-10 (hiệu suất)
+### Nhóm bán, chỉ tiêu, hoa hồng
 
-| Nhóm | Đường dẫn | Ghi chú |
-|---|---|---|
-| Nhóm bán | `/sales-teams` | Một nhân viên chỉ thuộc một nhóm; trưởng nhóm thấy dữ liệu cả nhóm |
-| Chỉ tiêu | `/sales-targets` | Theo tháng, chỉ số `booked` / `revenue` / `collection` (QT-40); `progress` so với thời gian đã trôi |
-| Hoa hồng | `/commissions` | `policies`; `splits/:orderId` (tổng 100%); `period/:period`; `lock` → `confirm` / `dispute` → `approve` → `export` CSV |
+| Nhóm     | Đường dẫn        | Ghi chú                                                                                                                |
+| -------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Nhóm bán | `/sales-teams`   | Một nhân viên chỉ thuộc một nhóm; trưởng nhóm thấy dữ liệu cả nhóm                                                     |
+| Chỉ tiêu | `/sales-targets` | Theo tháng, chỉ số `booked` / `revenue` / `collection` (QT-40); `progress` so với thời gian đã trôi                    |
+| Hoa hồng | `/commissions`   | `policies`; `splits/:orderId` (tổng 100%); `period/:period`; `lock` → `confirm` / `dispute` → `approve` → `export` CSV |
 
 - Hoa hồng tính trên tiền thu trước thuế, tại ngày thu, theo chính sách áp ở ngày xác nhận đơn (QT-55). Kỳ đã khóa không sửa; khoản phát sinh sau vào kỳ mở kế tiếp (QT-54). Không tự duyệt (QT-56).
 
-## API CRM-11, 12
+### Hoạt động, đi tuyến, RFM, tích điểm
 
-| Nhóm | Đường dẫn | Ghi chú |
-|---|---|---|
-| Hoạt động | `/activities` | Hoàn thành phải có kết quả; cơ hội mở phải có việc kế tiếp (QT-43) — `opportunities-without-next` |
-| Tuyến | `/routes` | Thứ trong tuần 1–7, tuần/2 tuần; `my-day`, `kpis?from&to` |
-| Viếng thăm | `/visits` | `check-in` (xa hơn bán kính thì đánh dấu bất thường, không chặn — QT-41; lưu giờ máy và giờ chủ — QT-42; `clientRef` chống trùng), `:id/check-out` có ảnh |
-| Tệp | `/files/upload` | Lưu đĩa `UPLOAD_DIR`, phục vụ ở `/files/...` |
-| RFM | `/rfm` | `run`, `runs`, `customers`, `customer/:id`; tự chạy ngày 1 hằng tháng |
-| Tích điểm | `/loyalty` | Cộng khi đơn đã giao và thu đủ (QT-50), trả hàng trừ lại; điểm hết hạn, dùng điểm gần hết hạn trước (QT-51); quầy, báo giá và đơn hàng đổi điểm thành giảm giá (QT-52) |
+| Nhóm       | Đường dẫn       | Ghi chú                                                                                                                                                                |
+| ---------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hoạt động  | `/activities`   | Hoàn thành phải có kết quả; cơ hội mở phải có việc kế tiếp (QT-43) — `opportunities-without-next`                                                                      |
+| Tuyến      | `/routes`       | Thứ trong tuần 1–7, tuần/2 tuần; `my-day`, `kpis?from&to`                                                                                                              |
+| Viếng thăm | `/visits`       | `check-in` (xa hơn bán kính thì đánh dấu bất thường, không chặn — QT-41; lưu giờ máy và giờ chủ — QT-42; `clientRef` chống trùng), `:id/check-out` có ảnh              |
+| Tệp        | `/files/upload` | Lưu đĩa `UPLOAD_DIR`, phục vụ ở `/files/...`                                                                                                                           |
+| RFM        | `/rfm`          | `run`, `runs`, `customers`, `customer/:id`; tự chạy ngày 1 hằng tháng                                                                                                  |
+| Tích điểm  | `/loyalty`      | Cộng khi đơn đã giao và thu đủ (QT-50), trả hàng trừ lại; điểm hết hạn, dùng điểm gần hết hạn trước (QT-51); quầy, báo giá và đơn hàng đổi điểm thành giảm giá (QT-52) |
 
-## API CRM-13
+### Báo cáo và phạm vi dữ liệu
 
 - `/reports`: `overview` (doanh số chốt, doanh thu, tiền thu tách riêng — QT-40, lãi gộp), `monthly`, `by-employee`, `funnel`, `forecast-accuracy`, `forecast-snapshot`, `support`, `retention`, `campaigns` (ROI, chi phí/khách mới), `clv`.
 - `/exports/customers`: chỉ vai trò được phép, mọi lần xuất ghi nhật ký (QT-57); `/exports/log`.
@@ -195,19 +216,19 @@ Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng ti�
 - Chiến dịch có ngân sách phải được giám đốc duyệt (không tự duyệt) trước khi chạy; ghi chi phí thực tế.
 - Nhân viên mới nhận mật khẩu tạm ngẫu nhiên, đăng nhập lần đầu phải đổi (`mustChangePassword`); mật khẩu mới tối thiểu 8 ký tự gồm chữ và số.
 
-## API bổ sung
+### Các nhóm khác
 
-| Nhóm | Đường dẫn | Ghi chú |
-|---|---|---|
-| Thiết lập tiềm năng | `/lead-rules`, `/web-forms` | Chấm điểm, chia tự động; quá hạn liên hệ thì báo quản lý rồi thu hồi (QT-15) |
-| Bể cơ hội | `/opportunities/pool` | Cơ hội bỏ quên (QT-26) |
-| Gộp hồ sơ | `/customer-merges` | Đề nghị, duyệt, chuyển toàn bộ chứng từ |
-| Bảo hành | `/warranties`, `/warranty-claims` | Theo số sê-ri |
-| Thông báo | `/notifications` | Hộp thông báo của từng người, đẩy qua Expo |
-| Tổng đài | `/calls`, `/call-lists`, `/call-settings` | Cuộc nhỡ tự tạo việc gọi lại; ghi âm hết hạn tự xóa |
-| Tiếp thị tự động | `/automations`, `/ab-tests`, `/attribution` | Kịch bản có phiên bản; mọi tin vẫn qua cổng kiểm tra đồng ý |
-| Bàn giao | `/employees/:id/handover` | Chuyển mọi việc trước khi khóa tài khoản |
-| Công khai | `/api/public/forms/:key`, `/t/:id/:index`, `/u/:id`, `/calls/events` | Không cần đăng nhập; sự kiện tổng đài phải có `x-webhook-secret` |
+| Nhóm                | Đường dẫn                                                                | Ghi chú                                                                      |
+| ------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| Thiết lập tiềm năng | `/lead-rules`, `/web-forms`                                              | Chấm điểm, chia tự động; quá hạn liên hệ thì báo quản lý rồi thu hồi (QT-15) |
+| Bể cơ hội           | `/opportunities/pool`                                                    | Cơ hội bỏ quên (QT-26)                                                       |
+| Gộp hồ sơ           | `/customer-merges`                                                       | Đề nghị, duyệt, chuyển toàn bộ chứng từ                                      |
+| Bảo hành            | `/warranties`, `/warranty-claims`                                        | Theo số sê-ri                                                                |
+| Thông báo           | `/notifications`                                                         | Hộp thông báo của từng người, đẩy qua Expo                                   |
+| Tổng đài            | `/calls`, `/call-lists`, `/call-settings`                                | Cuộc nhỡ tự tạo việc gọi lại; ghi âm hết hạn tự xóa                          |
+| Tiếp thị tự động    | `/automations`, `/ab-tests`, `/attribution`                              | Kịch bản có phiên bản; mọi tin vẫn qua cổng kiểm tra đồng ý                  |
+| Bàn giao            | `/employees/:id/handover`                                                | Chuyển mọi việc trước khi khóa tài khoản                                     |
+| Công khai           | `/api/public/...`: `forms/:key`, `t/:id/:index`, `u/:id`, `calls/events` | Không cần đăng nhập; sự kiện tổng đài phải có `x-webhook-secret`             |
 
 Giá vốn và lãi gộp bị ẩn khỏi phản hồi với vai trò không được xem (`HideCostInterceptor`).
 
@@ -215,6 +236,14 @@ Giá vốn và lãi gộp bị ẩn khỏi phản hồi với vai trò không đ
 
 ```bash
 yarn typecheck
-yarn test        # quy tắc giai đoạn, dự báo, trạng thái tiềm năng, đánh số, chuẩn hóa điện thoại
+yarn test
 yarn build
 ```
+
+GitHub Actions chạy cả ba lệnh, sau đó chạy migration trên cơ sở dữ liệu trống và kiểm tra entity không lệch với migration.
+
+## Các phân hệ khác trong bộ ERP
+
+- Core Platform: [coreplatform-api](https://github.com/HoangHoan04/coreplatform-api), [coreplatform-admin](https://github.com/HoangHoan04/coreplatform-admin)
+- HRM: [hrm-api](https://github.com/HoangHoan04/hrm-api), [hrm-admin](https://github.com/HoangHoan04/hrm-admin), [hrm-mobile](https://github.com/HoangHoan04/hrm-mobile)
+- WMS: [wms-api](https://github.com/HoangHoan04/wms-api), [wms-admin](https://github.com/HoangHoan04/wms-admin)
