@@ -73,6 +73,11 @@ export class ProductService extends BaseCatalogService<ProductEntity> {
     const r = await super.pagination(body);
     return { ...r, data: await this.withStock(r.data), wmsEnabled: this.wms.enabled };
   }
+  async findOne(id: string) {
+    const r = await super.findOne(id);
+    await this.withStock([r.data]);
+    return r;
+  }
   async stock(id: string) {
     await this.getOrFail(id);
     return { data: { enabled: this.wms.enabled, warehouses: await this.wms.stockOf(id) } };

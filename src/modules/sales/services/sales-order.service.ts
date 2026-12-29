@@ -760,7 +760,13 @@ export class SalesOrderService {
     for (const l of lines as any[]) l.available = stock.get(l.productId) ?? null;
     return {
       message: this.i18n.commonTranslate('find_success'),
-      data: { ...o, lines, approvals, credit: { ...credit, history: undefined } },
+      data: {
+        ...o,
+        wmsManaged: this.wms.enabled && !!o.wmsSentAt,
+        lines,
+        approvals,
+        credit: { ...credit, history: undefined },
+      },
     };
   }
 
