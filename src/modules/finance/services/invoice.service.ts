@@ -128,16 +128,27 @@ export class InvoiceService extends FinanceBase {
     return this.assertAccountant(user);
   }
 
+  /** QT-18: hóa đơn cho công ty phải có mã số thuế và địa chỉ. */
+  async buyerOrFail(customerId: string) {
+    const buyer = (await this.repo.manager.findOne(CustomerEntity, {
+      where: { id: customerId },
+    }))!;
+    if (buyer.customerType === 'company' && (!buyer.taxCode || !buyer.address))
+      this.err('invoice_buyer_info_missing');
+    return buyer;
+  }
+
   /** Kế toán ghi số hóa đơn điện tử; tính hạn thanh toán; gắn tiền cọc của đơn. */
   @DefTransaction()
   async issue(user: UserDto, id: string, dto: IssueInvoiceDto) {
     await this.assertAccountant(user);
     const i = await this.getOrFail(id);
     if (i.status !== 'requested') this.err('invoice_bad_status');
-    // QT-18: hóa đơn cho công ty phải có mã số thuế và địa chỉ.
-    const buyer = await this.repo.manager.findOne(CustomerEntity, { where: { id: i.customerId } });
-    if (buyer?.customerType === 'company' && (!buyer.taxCode || !buyer.address))
-      this.err('invoice_buyer_info_missing');
+    if (i.einvoiceStatus === 'sending') this.err('einvoice_sending');
+    // Đã phát hành qua nhà cung cấp thì chỉ được ghi đúng số đó.
+    if (i.einvoiceResult && i.einvoiceResult.invoiceNo !== dto.invoiceNo)
+      this.err('einvoice_number_mismatch');
+    await this.buyerOrFail(i.customerId);
     const dup = await this.repo
       .createQueryBuilder('x')
       .where(
@@ -191,6 +202,9 @@ export class InvoiceService extends FinanceBase {
     await this.assertAccountant(user);
     const i = await this.getOrFail(id);
     if (i.status !== 'requested' || i.kind !== 'invoice') this.err('invoice_bad_status');
+    // Có thể đã có hóa đơn thật ở cơ quan thuế: không được hủy đề nghị.
+    if (['sending', 'unknown', 'issued'].includes(i.einvoiceStatus ?? ''))
+      this.err('einvoice_cannot_cancel');
     for (const l of i.lines ?? [])
       if (l.salesOrderLineId)
         await this.orderLines.decrement({ id: l.salesOrderLineId }, 'billedQty', Number(l.qty));

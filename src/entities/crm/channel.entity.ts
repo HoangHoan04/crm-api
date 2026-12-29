@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Exclude } from 'class-transformer';
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { EmployeeEntity } from '../auth/employee.entity';
 import { PrimaryBaseEntity } from '../base.entity';
@@ -203,6 +204,31 @@ export class MarketplaceShopEntity extends PrimaryBaseEntity {
   defaultCustomer?: CustomerEntity;
 }
 
+/** Bảng `marketplace_connections` — Kết nối API của gian hàng. Mã truy cập lưu dạng đã mã hóa, không trả ra ngoài. */
+@Entity('marketplace_connections')
+@Index('ux_marketplace_connections_shop', ['shopId'], {
+  unique: true,
+  where: '"isDeleted" = false',
+})
+export class MarketplaceConnectionEntity extends PrimaryBaseEntity {
+  @ApiProperty() @Column({ type: 'uuid' }) shopId: string;
+  @Exclude() @Column({ type: 'text' }) credentials: string;
+  @ApiPropertyOptional({ description: 'Mã gian hàng ở phía sàn' })
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  externalShopId?: string;
+  @ApiProperty({ description: 'expired: phải cấp quyền lại' })
+  @Column({ type: 'varchar', length: 20, default: 'connected' })
+  status: string;
+  @ApiProperty() @Column({ type: 'boolean', default: true }) autoPull: boolean;
+  @ApiPropertyOptional({ description: 'Đã kéo đủ đơn thay đổi tới mốc này' })
+  @Column({ type: 'timestamptz', nullable: true })
+  pulledUntil?: Date;
+  @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) lastPullAt?: Date;
+  @ApiPropertyOptional()
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  lastError?: string | null;
+}
+
 /** Bảng `marketplace_item_maps` — Ghép mã hàng của sàn với mã nội bộ. */
 @Entity('marketplace_item_maps')
 @Index('ux_marketplace_item_maps', ['shopId', 'platformSku'], {
@@ -216,6 +242,12 @@ export class MarketplaceItemMapEntity extends PrimaryBaseEntity {
   @ApiProperty({ description: 'Số đơn vị nội bộ trong một mã của sàn (combo)' })
   @Column({ ...qty, default: 1 })
   qtyPerSku: number;
+  @ApiPropertyOptional({ description: 'Mã sản phẩm trên sàn, cần khi đẩy tồn' })
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  platformItemId?: string;
+  @ApiPropertyOptional({ description: 'Mã phân loại trên sàn, cần khi đẩy tồn' })
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  platformModelId?: string;
   @ManyToOne(() => ProductEntity) @JoinColumn({ name: 'productId' }) product?: ProductEntity;
 }
 
@@ -269,6 +301,12 @@ export class MarketplaceOrderLineEntity extends PrimaryBaseEntity {
   @ApiProperty() @Column({ type: 'uuid' }) orderId: string;
   @ApiProperty() @Column({ type: 'varchar', length: 100 }) platformSku: string;
   @ApiProperty() @Column({ type: 'varchar', length: 255 }) itemName: string;
+  @ApiPropertyOptional()
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  platformItemId?: string;
+  @ApiPropertyOptional()
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  platformModelId?: string;
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) productId?: string;
   @ApiProperty() @Column(qty) qty: number;
   @ApiPropertyOptional({ description: 'Số lượng theo đơn vị nội bộ' })

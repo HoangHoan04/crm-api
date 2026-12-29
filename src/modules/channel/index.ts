@@ -15,6 +15,7 @@ import {
   MarketplaceOrderRepo,
   MarketplaceSettlementLineRepo,
   MarketplaceSettlementRepo,
+  MarketplaceConnectionRepo,
   MarketplaceShopRepo,
   PosCashMoveRepo,
   PosProfileRepo,
@@ -33,6 +34,7 @@ import { SalesModule } from '../sales';
 import { DistributorService } from './services/distributor.service';
 import { DistributorBonusService } from './services/distributor-bonus.service';
 import { MarketplaceService } from './services/marketplace.service';
+import { MarketplaceSyncService } from './services/marketplace-sync.service';
 import { PortalService } from './services/portal.service';
 import { PosProfileService, PosService } from './services/pos.service';
 
@@ -40,6 +42,7 @@ const services = [
   PosProfileService,
   PosService,
   MarketplaceService,
+  MarketplaceSyncService,
   DistributorService,
   DistributorBonusService,
   PortalService,
@@ -57,6 +60,7 @@ const services = [
       PosSaleRepo,
       PosSaleLineRepo,
       MarketplaceShopRepo,
+      MarketplaceConnectionRepo,
       MarketplaceItemMapRepo,
       MarketplaceOrderRepo,
       MarketplaceOrderLineRepo,

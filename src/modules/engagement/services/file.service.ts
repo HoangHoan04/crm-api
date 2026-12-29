@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { BusinessException } from '~/common/systems/exceptions';
 import { UserDto } from '~/dto';
 import { UploadedFileRepo } from '~/repositories';
+import { putObject, s3Enabled } from './object-storage';
 
 export const UPLOAD_DIR = resolve(process.env.UPLOAD_DIR || 'uploads');
 export const UPLOAD_PUBLIC_PATH = '/files';
@@ -12,8 +13,8 @@ const MAX = Number(process.env.UPLOAD_MAX_MB || 8) * 1024 * 1024;
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'];
 
 /**
- * Lưu tệp vào thư mục cục bộ và phục vụ qua /files. Khi chạy nhiều máy chủ cần đổi sang kho tệp dùng chung
- * (S3, MinIO…) bằng cách thay hàm `store`.
+ * Lưu tệp vào thư mục cục bộ, hoặc vào S3/MinIO khi đặt S3_BUCKET (cần khi chạy nhiều máy chủ).
+ * Cả hai cách đều xem qua /files nên đường dẫn đã lưu không đổi.
  */
 @Injectable()
 export class FileService {
@@ -43,9 +44,13 @@ export class FileService {
     return { data: { id: r.id, url } };
   }
 
-  protected async store(file: { originalname: string; buffer: Buffer }) {
+  protected async store(file: { originalname: string; mimetype: string; buffer: Buffer }) {
     const month = new Date().toISOString().slice(0, 7);
     const key = `${month}/${uuidv4()}${extname(file.originalname).toLowerCase().slice(0, 6) || '.bin'}`;
+    if (s3Enabled()) {
+      await putObject(key, file.buffer, file.mimetype);
+      return key;
+    }
     await mkdir(join(UPLOAD_DIR, month), { recursive: true });
     await writeFile(join(UPLOAD_DIR, key), file.buffer);
     return key;

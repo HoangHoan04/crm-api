@@ -1,9 +1,13 @@
-import { Body, Headers, Param, Res, UnauthorizedException } from '@nestjs/common';
+import { Body, Headers, Param, Query, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { timingSafeEqual } from 'crypto';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { DefController, DefGet, DefPost } from '~/common/core/decorator';
 import { CallEventDto } from '../call-center/dto';
 import { CallService } from '../call-center/services/call.service';
+import { MarketplaceSyncService } from '../channel/services/marketplace-sync.service';
+import { SepayEventDto } from '../finance/dto';
+import { verifySepay } from '../finance/sepay';
+import { BankService } from '../finance/services/bank.service';
 import { SubmitWebFormDto } from '../lead/dto';
 import { WebFormService } from '../lead/web-form.service';
 import { MessagingService } from '../privacy/services/messaging.service';
@@ -11,6 +15,8 @@ import { MessagingService } from '../privacy/services/messaging.service';
 const page = (title: string, body: string) =>
   `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>` +
   `<body style="font-family:system-ui,sans-serif;max-width:30rem;margin:15vh auto;padding:0 1rem;line-height:1.5"><h1 style="font-size:1.4rem">${title}</h1>${body}</body></html>`;
+const esc = (s: string) =>
+  s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** Địa chỉ công khai, không cần đăng nhập: biểu mẫu web, đường dẫn trong tin, sự kiện tổng đài. */
 @DefController('')
@@ -19,6 +25,8 @@ export class PublicController {
     private readonly forms: WebFormService,
     private readonly messaging: MessagingService,
     private readonly calls: CallService,
+    private readonly marketplace: MarketplaceSyncService,
+    private readonly bank: BankService,
   ) {}
 
   @DefGet('forms/:key') form(@Param('key') key: string) {
@@ -63,6 +71,31 @@ export class PublicController {
           ? page('Đã ghi nhận', '<p>Bạn sẽ không nhận tin quảng cáo qua kênh này nữa.</p>')
           : page('Đường dẫn không còn hiệu lực', ''),
       );
+  }
+
+  /** Sàn gọi về sau khi người bán cấp quyền. Shopee nhận mã trạng thái trong đường dẫn, sàn khác qua tham số. */
+  @DefGet(['marketplace/callback', 'marketplace/callback/:state']) async marketplaceCallback(
+    @Param('state') state: string,
+    @Query() query: Record<string, string>,
+    @Res() res: Response,
+  ) {
+    try {
+      const name = await this.marketplace.callback(state || query.state, query);
+      res
+        .type('html')
+        .send(page('Đã kết nối', `<p>${esc(name)} đã nối với CRM. Bạn đóng trang này được.</p>`));
+    } catch (e: any) {
+      res
+        .status(400)
+        .type('html')
+        .send(page('Chưa kết nối được', `<p>${esc(String(e?.message ?? 'Lỗi'))}</p>`));
+    }
+  }
+
+  /** Giao dịch ngân hàng từ SePay; phải trả đúng {"success": true}. */
+  @DefPost('bank/sepay') sepay(@Req() req: Request, @Body() dto: SepayEventDto) {
+    if (!verifySepay(req.headers, (req as any).rawBody)) throw new UnauthorizedException();
+    return this.bank.sepay(dto);
   }
 
   /** Sự kiện từ nhà cung cấp tổng đài; chưa đặt khóa thì đóng hẳn. */

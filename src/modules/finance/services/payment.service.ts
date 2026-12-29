@@ -253,6 +253,11 @@ export class PaymentService extends FinanceBase {
       note: `${p.note ?? ''} [Hủy: ${reason}]`.trim(),
       updatedBy: user.id,
     });
+    // Giao dịch ngân hàng của phiếu quay lại hàng chờ để ghi nhận lại cho đúng.
+    await this.repo.query(
+      `UPDATE bank_transactions SET status = 'new', "paymentId" = NULL WHERE "paymentId" = $1`,
+      [id],
+    );
     await this.log(user, 'PaymentEntity', id, `Hủy phiếu ${p.code}: ${reason}`);
     return { message: this.i18n.commonTranslate('update_success') };
   }

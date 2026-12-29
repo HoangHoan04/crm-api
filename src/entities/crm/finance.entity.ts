@@ -57,6 +57,14 @@ export class ContractEntity extends PrimaryBaseEntity {
   paymentTerm?: PaymentTermEntity;
 }
 
+export interface EInvoiceResult {
+  invoiceNo: string;
+  invoiceSymbol?: string;
+  invoiceDate: string;
+  taxAuthorityCode?: string;
+  lookupCode?: string;
+}
+
 // ===================== NV-07: Hóa đơn, công nợ, thu tiền =====================
 
 /**
@@ -99,6 +107,20 @@ export class InvoiceEntity extends PrimaryBaseEntity {
   @ApiProperty({ enum: ['requested', 'issued', 'partially_paid', 'paid', 'cancelled'] })
   @Column({ type: 'varchar', length: 20, default: 'requested' })
   status: string;
+  @ApiPropertyOptional({
+    enum: ['sending', 'unknown', 'failed', 'issued'],
+    description:
+      'Phát hành qua nhà cung cấp; unknown = chưa rõ kết quả, phải tra lại trước khi gửi',
+  })
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  einvoiceStatus?: string | null;
+  @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) einvoiceSentAt?: Date;
+  @ApiPropertyOptional({ description: 'Số, ký hiệu, ngày, mã cơ quan thuế do nhà cung cấp trả' })
+  @Column({ type: 'jsonb', nullable: true })
+  einvoiceResult?: EInvoiceResult | null;
+  @ApiPropertyOptional()
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  einvoiceError?: string | null;
   @ApiPropertyOptional() @Column({ type: 'date', nullable: true }) lastReminderDate?: string;
   @ApiPropertyOptional()
   @Column({ type: 'varchar', length: 20, nullable: true })
@@ -247,4 +269,42 @@ export class CollectionNoteEntity extends PrimaryBaseEntity {
   @ApiPropertyOptional()
   @Column({ type: 'varchar', length: 255, nullable: true })
   authorName?: string;
+}
+
+/** Bảng `bank_transactions` — Giao dịch ngân hàng (từ SePay hoặc sao kê) chờ kế toán xác nhận thành phiếu thu. */
+@Entity('bank_transactions')
+@Index('ux_bank_transactions_external', ['source', 'accountNumber', 'externalId'], {
+  unique: true,
+  where: '"isDeleted" = false',
+})
+@Index('ix_bank_transactions_status', ['status', 'transactedAt'])
+@Check(`"amount" > 0`)
+export class BankTransactionEntity extends PrimaryBaseEntity {
+  @ApiProperty({ enum: ['sepay', 'statement'] })
+  @Column({ type: 'varchar', length: 20 })
+  source: string;
+  @ApiProperty({ description: 'Mã giao dịch ở nguồn, khóa chống trùng' })
+  @Column({ type: 'varchar', length: 100 })
+  externalId: string;
+  @ApiPropertyOptional()
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  bankName?: string;
+  @ApiProperty() @Column({ type: 'varchar', length: 50 }) accountNumber: string;
+  @ApiProperty() @Column({ type: 'timestamptz' }) transactedAt: Date;
+  @ApiProperty({ enum: ['in', 'out'] })
+  @Column({ type: 'varchar', length: 5 })
+  direction: string;
+  @ApiProperty() @Column(money) amount: number;
+  @ApiProperty() @Column({ type: 'varchar', length: 1000, default: '' }) content: string;
+  @ApiPropertyOptional()
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  referenceCode?: string;
+  @ApiProperty({ enum: ['new', 'matched', 'ignored'] })
+  @Column({ type: 'varchar', length: 20, default: 'new' })
+  status: string;
+  @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) paymentId?: string | null;
+  @ApiPropertyOptional()
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  note?: string | null;
+  @ManyToOne(() => PaymentEntity) @JoinColumn({ name: 'paymentId' }) payment?: PaymentEntity;
 }

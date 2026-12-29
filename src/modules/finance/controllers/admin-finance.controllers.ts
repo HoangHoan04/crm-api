@@ -1,4 +1,7 @@
-import { Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Body, Param, Query, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiConsumes } from '@nestjs/swagger';
+import { memoryStorage } from 'multer';
 import {
   CurrentUser,
   DefController,
@@ -11,9 +14,12 @@ import { JwtAuthGuard, PermissionGuard } from '~/common/guards';
 import { PaginationDto, UserDto } from '~/dto';
 import { NoteDto } from '../../privacy/dto';
 import {
+  AccountingExportDto,
   AgingQueryDto,
   AllocatePaymentDto,
+  BankFilterDto,
   CollectionNoteDto,
+  ConfirmBankTxDto,
   ContractFilterDto,
   CreatePaymentDto,
   CreateReturnDto,
@@ -24,7 +30,10 @@ import {
   SaveContractDto,
   SignContractDto,
 } from '../dto';
+import { AccountingExportService } from '../services/accounting-export.service';
+import { BankService } from '../services/bank.service';
 import { ContractService } from '../services/contract.service';
+import { EInvoiceService } from '../services/einvoice.service';
 import { InvoiceService } from '../services/invoice.service';
 import { PaymentService } from '../services/payment.service';
 import { SalesReturnService } from '../services/sales-return.service';
@@ -77,7 +86,31 @@ export class AdminContractController {
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @DefController('invoices')
 export class AdminInvoiceController {
-  constructor(private readonly service: InvoiceService) {}
+  constructor(
+    private readonly service: InvoiceService,
+    private readonly einvoice: EInvoiceService,
+  ) {}
+  @DefGet('einvoice/config', { summary: 'Đã cấu hình nhà cung cấp hóa đơn điện tử chưa' })
+  einvoiceConfig() {
+    return this.einvoice.config();
+  }
+  @DefPost(':id/einvoice/publish', { summary: 'Phát hành hóa đơn điện tử và ghi số' }) publish(
+    @Param('id') id: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.einvoice.publish(user, id);
+  }
+  @DefPost(':id/einvoice/preview', { summary: 'Bản xem trước (PDF), chưa phát hành' }) preview(
+    @Param('id') id: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.einvoice.preview(user, id);
+  }
+  @DefPost(':id/einvoice/file', { summary: 'Tải PDF hóa đơn đã phát hành' }) einvoiceFile(
+    @Param('id') id: string,
+  ) {
+    return this.einvoice.file(id);
+  }
   @DefPost('pagination') pagination(
     @Body() body: PaginationDto<InvoiceFilterDto>,
     @CurrentUser() user: UserDto,
@@ -216,7 +249,63 @@ export class AdminSalesReturnController {
   }
 }
 
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('bank-transactions')
+export class AdminBankController {
+  constructor(private readonly service: BankService) {}
+  @DefPost('pagination') pagination(
+    @Body() body: PaginationDto<BankFilterDto>,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.pagination(user, body);
+  }
+  @DefPost('import', { summary: 'Nhập sao kê .xlsx hoặc .csv' })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } }),
+  )
+  import(
+    @UploadedFile() file: any,
+    @Body('accountNumber') accountNumber: string,
+    @Body('bankName') bankName: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.importStatement(user, file, accountNumber, bankName);
+  }
+  @DefPost(':id/confirm', { summary: 'Xác nhận thành phiếu thu' }) confirm(
+    @Param('id') id: string,
+    @Body() dto: ConfirmBankTxDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.confirm(user, id, dto);
+  }
+  @DefPut(':id/ignore') ignore(
+    @Param('id') id: string,
+    @Body() dto: NoteDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.ignore(user, id, dto.note);
+  }
+  @DefPut(':id/restore') restore(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.restore(user, id);
+  }
+}
+
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('accounting-exports')
+export class AdminAccountingExportController {
+  constructor(private readonly service: AccountingExportService) {}
+  @DefPost('', { summary: 'Xuất bút toán hóa đơn, thu chi trong kỳ (Excel)' }) export(
+    @Body() dto: AccountingExportDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.export(user, dto.from, dto.to);
+  }
+}
+
 export const FINANCE_CONTROLLERS = [
+  AdminBankController,
+  AdminAccountingExportController,
   AdminContractController,
   AdminInvoiceController,
   AdminPaymentController,

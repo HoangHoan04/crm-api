@@ -42,6 +42,8 @@ import {
   StatusEventDto,
   StockMoveDto,
   StockPushDto,
+  ConnectShopDto,
+  UpdateConnectionDto,
   StockReportQueryDto,
   UpdateDistributorDto,
   UpdatePosProfileDto,
@@ -50,6 +52,7 @@ import {
 import { DistributorBonusService } from '../services/distributor-bonus.service';
 import { DistributorService } from '../services/distributor.service';
 import { MarketplaceService } from '../services/marketplace.service';
+import { MarketplaceSyncService } from '../services/marketplace-sync.service';
 import { PortalService } from '../services/portal.service';
 import { PosProfileService, PosService } from '../services/pos.service';
 
@@ -158,7 +161,49 @@ export class AdminPosSaleController {
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @DefController('marketplace-shops')
 export class AdminMarketplaceShopController {
-  constructor(private readonly service: MarketplaceService) {}
+  constructor(
+    private readonly service: MarketplaceService,
+    private readonly sync: MarketplaceSyncService,
+  ) {}
+  @DefGet(':id/connection', { summary: 'Tình trạng kết nối API sàn' }) connection(
+    @Param('id') id: string,
+  ) {
+    return this.sync.connection(id);
+  }
+  @DefPost(':id/connect-url', { summary: 'Địa chỉ để người bán cấp quyền trên sàn' }) connectUrl(
+    @Param('id') id: string,
+  ) {
+    return this.sync.connectUrl(id);
+  }
+  @DefPost(':id/connect', { summary: 'Kết nối bằng mã ứng dụng riêng (Tiki)' }) connect(
+    @Param('id') id: string,
+    @Body() dto: ConnectShopDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.sync.connectWithCredentials(user, id, dto);
+  }
+  @DefPut(':id/connection') updateConnection(
+    @Param('id') id: string,
+    @Body() dto: UpdateConnectionDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.sync.updateConnection(user, id, dto.autoPull);
+  }
+  @DefDelete(':id/connection') disconnect(@Param('id') id: string) {
+    return this.sync.disconnect(id);
+  }
+  @DefPost(':id/pull', { summary: 'Kéo đơn ngay (bình thường tự chạy 10 phút một lần)' }) pull(
+    @Param('id') id: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.sync.pull(id, user);
+  }
+  @DefPost(':id/stock-send', { summary: 'Đẩy tồn lên sàn (QT-75)' }) stockSend(
+    @Param('id') id: string,
+    @Body() dto: StockPushDto,
+  ) {
+    return this.sync.sendStock(id, dto);
+  }
   @DefPost('') create(@Body() dto: SaveShopDto, @CurrentUser() user: UserDto) {
     return this.service.createShop(user, dto);
   }
