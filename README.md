@@ -1,11 +1,16 @@
-# CRM API
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.svg">
+  <img src=".github/assets/logo.svg" alt="THOHO CRM" height="72">
+</picture>
 
-Máy chủ của phân hệ **CRM** (quản lý quan hệ khách hàng) trong bộ ERP. API bao trùm cả vòng đời khách hàng: tìm kiếm tiềm năng, báo giá, đơn hàng, công nợ, chăm sóc sau bán, tiếp thị, tổng đài, bán tại quầy, sàn thương mại điện tử và nhà phân phối.
+# THOHO CRM API
+
+Máy chủ của phân hệ **CRM** (quản lý quan hệ khách hàng) trong bộ THOHO ERP. API bao trùm cả vòng đời khách hàng: tìm kiếm tiềm năng, báo giá, đơn hàng, công nợ, chăm sóc sau bán, tiếp thị, tổng đài, bán tại quầy, sàn thương mại điện tử và nhà phân phối.
 
 Viết bằng NestJS 11, TypeORM, PostgreSQL 16 và Redis. Thông báo có tiếng Việt và tiếng Anh.
 
-- Trang quản trị cho văn phòng: [crm-admin](https://github.com/HoangHoan04/crm-admin)
-- Ứng dụng cho nhân viên đi thị trường: [crm-mobile](https://github.com/HoangHoan04/crm-mobile)
+- Trang quản trị cho văn phòng: [thoho-crm-admin](https://github.com/HoangHoan04/crm-admin)
+- Ứng dụng cho nhân viên đi thị trường: [thoho-crm-mobile](https://github.com/HoangHoan04/crm-mobile)
 
 Mã trong code và tài liệu (NV-xx, QT-xx) trỏ về đúng mục trong tài liệu phân tích nghiệp vụ CRM.
 
@@ -119,7 +124,7 @@ Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng ti�
 | Đơn hàng             | `/sales-orders`                       | `confirm` (kiểm tra hạn mức → tạm giữ), `release-hold`, `delivery`, `close`                                 |
 
 Vai trò tạo sẵn: `NHAN_VIEN_KD`, `TRUONG_NHOM`, `GD_KINH_DOANH`, `GIAM_DOC`, `KE_TOAN_CONG_NO`, `CSKH`, `MARKETING`, `BAO_VE_DU_LIEU`, `THU_NGAN`, `QUAN_LY_CUA_HANG`, `NV_SAN_TMDT`, `QUAN_LY_KENH`.
-Gán vai trò cho nhân viên ở màn Nhân sự của crm-admin. Tài khoản quản trị (`isAdmin`) làm được mọi bước.
+Gán vai trò cho nhân viên ở màn Nhân sự của thoho-crm-admin. Tài khoản quản trị (`isAdmin`) làm được mọi bước.
 
 ### Chăm sóc khách hàng
 
@@ -242,8 +247,8 @@ yarn build
 
 GitHub Actions chạy cả ba lệnh, sau đó chạy migration trên cơ sở dữ liệu trống và kiểm tra entity không lệch với migration.
 
-## Các phân hệ khác trong bộ ERP
+## Các phân hệ khác trong bộ THOHO ERP
 
-- Core Platform: [coreplatform-api](https://github.com/HoangHoan04/coreplatform-api), [coreplatform-admin](https://github.com/HoangHoan04/coreplatform-admin)
-- HRM: [hrm-api](https://github.com/HoangHoan04/hrm-api), [hrm-admin](https://github.com/HoangHoan04/hrm-admin), [hrm-mobile](https://github.com/HoangHoan04/hrm-mobile)
-- WMS: [wms-api](https://github.com/HoangHoan04/wms-api), [wms-admin](https://github.com/HoangHoan04/wms-admin)
+- Core Platform: [thoho-core-api](https://github.com/HoangHoan04/coreplatform-api), [thoho-core-admin](https://github.com/HoangHoan04/coreplatform-admin)
+- HRM: [thoho-hrm-api](https://github.com/HoangHoan04/hrm-api), [thoho-hrm-admin](https://github.com/HoangHoan04/hrm-admin), [thoho-hrm-mobile](https://github.com/HoangHoan04/hrm-mobile)
+- WMS: [thoho-wms-api](https://github.com/HoangHoan04/wms-api), [thoho-wms-admin](https://github.com/HoangHoan04/wms-admin)

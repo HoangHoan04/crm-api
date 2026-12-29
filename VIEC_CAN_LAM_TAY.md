@@ -1,6 +1,6 @@
 # Việc cần làm tay
 
-Phần code của 3 repo (crm-api, crm-admin, crm-mobile) đã xong theo cả 16 quy trình trong tài liệu nghiệp vụ CRM. Đây là tệp duy nhất gom mọi việc còn lại cho người làm. Dưới đây là những việc code không tự làm được: cần tài khoản, hợp đồng với bên thứ ba, quyết định của công ty, hoặc thử trên máy thật.
+Phần code của 3 repo (thoho-crm-api, thoho-crm-admin, thoho-crm-mobile) đã xong theo cả 16 quy trình trong tài liệu nghiệp vụ CRM. Đây là tệp duy nhất gom mọi việc còn lại cho người làm. Dưới đây là những việc code không tự làm được: cần tài khoản, hợp đồng với bên thứ ba, quyết định của công ty, hoặc thử trên máy thật.
 
 Đánh dấu `[x]` khi làm xong.
 
@@ -34,8 +34,8 @@ Phần code của 3 repo (crm-api, crm-admin, crm-mobile) đã xong theo cả 16
 | `SMS_GATEWAY_URL`, `SMS_GATEWAY_TOKEN`, `ZALO_GATEWAY_URL`, `ZALO_GATEWAY_TOKEN` | Cổng gửi SMS, Zalo | trống |
 | `CALL_GATEWAY_URL`, `CALL_GATEWAY_TOKEN`, `CALL_WEBHOOK_SECRET` | Tổng đài | trống |
 | `EXPO_ACCESS_TOKEN` | Chỉ cần khi bật bảo mật thông báo đẩy ở tài khoản Expo | trống |
-| `EXPO_PUBLIC_API_URL` (crm-mobile) | Địa chỉ API cho app | `http://localhost:4041` |
-| `VITE_API_BASE_URL` (crm-admin) | Địa chỉ API cho trang quản trị | |
+| `EXPO_PUBLIC_API_URL` (thoho-crm-mobile) | Địa chỉ API cho app | `http://localhost:4041` |
+| `VITE_API_BASE_URL` (thoho-crm-admin) | Địa chỉ API cho trang quản trị | |
 
 ## 3. Kết nối với hệ thống bên ngoài (cần hợp đồng hoặc tài khoản)
 
@@ -92,7 +92,7 @@ Phần gửi email, SMS, Zalo, gọi điện và thông báo đẩy đã viết 
 ## 7. Cài app lên điện thoại
 
 - [ ] Tạo tài khoản Expo, cài `eas-cli`, chạy `eas build -p android` để có tệp cài Android.
-- [ ] **Thông báo đẩy:** chạy `eas init` trong crm-mobile để có mã dự án (`extra.eas.projectId` trong `app.json`); tạo dự án Firebase, tải `google-services.json`, khai `android.googleServicesFile` và nạp khóa FCM V1 bằng `eas credentials`. iOS thì để EAS tạo khóa APNs. Chưa làm bước này app vẫn chạy, chỉ xem được thông báo trong app. Expo Go trên Android không nhận được thông báo đẩy, phải dùng bản cài.
+- [ ] **Thông báo đẩy:** chạy `eas init` trong thoho-crm-mobile để có mã dự án (`extra.eas.projectId` trong `app.json`); tạo dự án Firebase, tải `google-services.json`, khai `android.googleServicesFile` và nạp khóa FCM V1 bằng `eas credentials`. iOS thì để EAS tạo khóa APNs. Chưa làm bước này app vẫn chạy, chỉ xem được thông báo trong app. Expo Go trên Android không nhận được thông báo đẩy, phải dùng bản cài.
 - [ ] iOS cần tài khoản Apple Developer (trả phí) rồi `eas build -p ios`.
 - [ ] Đặt `EXPO_PUBLIC_API_URL` trỏ tới máy chủ thật (HTTPS) trước khi build.
 
