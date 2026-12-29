@@ -28,11 +28,20 @@ Mã trong code và tài liệu (NV-xx, QT-xx) trỏ về đúng mục trong tài
 | Đội ngũ              | Tuyến và viếng thăm, nhóm bán, chỉ tiêu, hoa hồng, RFM, tích điểm                                          |
 | Quản trị             | Vai trò, phạm vi dữ liệu theo người và nhóm, nhật ký, báo cáo, xuất dữ liệu có kiểm soát                   |
 
+### Kết nối bên ngoài
+
+| Kết nối                           | Cách làm                                                         | Trạng thái                                                          |
+| --------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Shopee, Lazada, TikTok Shop, Tiki | Kéo đơn 10 phút một lần, đẩy tồn; đối soát vẫn nhập tệp          | Chạy được với máy chủ giả lập (Shopee), chưa thử với tài khoản thật |
+| Hóa đơn điện tử                   | Viettel S-Invoice, hoặc nhà cung cấp khác qua dịch vụ trung gian | Chạy được với máy chủ giả lập, chưa thử với tài khoản thật          |
+| Ngân hàng                         | SePay gửi về, hoặc nhập sao kê .xlsx, .csv                       | Chưa thử với tài khoản SePay thật                                   |
+| Phần mềm kế toán                  | Xuất bút toán ra Excel                                           | Tệp chung, chưa theo mẫu nhập của phần mềm nào                      |
+| Lưu tệp                           | Đĩa máy chủ, S3 hoặc MinIO                                       | Đã thử lưu và đọc lại với máy chủ giả lập                           |
+
 ### Chưa có
 
-- Kết nối API thật của các sàn thương mại điện tử: đơn sàn đang nhận qua API `ingest`.
-- Hóa đơn điện tử: hệ thống ghi số và ký hiệu hóa đơn, chưa phát hành.
-- Trừ tồn kho công ty và liên kết với WMS, HRM, phần mềm kế toán.
+- Trừ tồn kho công ty và lấy tồn từ WMS: số tồn đẩy lên sàn đang nhập tay hoặc gửi qua API.
+- Phát hành hóa đơn điều chỉnh, thay thế: làm trên trang của nhà cung cấp rồi ghi số vào CRM.
 - Email, SMS, Zalo, tổng đài chỉ hoạt động khi đã cấu hình cổng gửi. Chưa cấu hình thì chỉ ghi nhật ký.
 
 > Việc cần làm tay trước khi chạy thật: xem [VIEC_CAN_LAM_TAY.md](VIEC_CAN_LAM_TAY.md).
@@ -66,9 +75,15 @@ Toàn bộ biến có chú thích trong `.env.example`. Các biến hay cần s�
 | `SMS_GATEWAY_*`, `ZALO_GATEWAY_*`                 | Cổng gửi SMS và Zalo                     |
 | `CALL_GATEWAY_*`, `CALL_WEBHOOK_SECRET`           | Tổng đài: gọi ra và nhận sự kiện         |
 | `UPLOAD_DIR`, `PUBLIC_BASE_URL`                   | Nơi lưu tệp và địa chỉ công khai của API |
+| `S3_*`                                            | Lưu tệp trên S3 hoặc MinIO thay cho đĩa  |
+| `INTEGRATION_SECRET`                              | Khóa mã hóa mã truy cập của sàn          |
+| `SHOPEE_*`, `LAZADA_*`, `TIKTOK_*`                | Mã ứng dụng của từng sàn                 |
+| `EINVOICE_*`                                      | Nhà cung cấp hóa đơn điện tử             |
+| `SEPAY_*`                                         | Khóa nhận giao dịch ngân hàng            |
+| `ACC_*`                                           | Tài khoản kế toán khi xuất bút toán      |
 | `LEAD_*`, `OPPORTUNITY_*`, `TICKET_*`, `CREDIT_*` | Số giờ, số ngày trong quy tắc nghiệp vụ  |
 
-Nếu chạy nhiều bản API cùng lúc, chỉ để một bản chạy tác vụ định kỳ. Các bản còn lại đặt `true` cho `SLA_MONITOR_DISABLED`, `LEAD_MONITOR_DISABLED`, `COLLECTION_CRON_DISABLED`, `CONTRACT_CRON_DISABLED`, `RFM_MONTHLY_DISABLED`, `LOYALTY_EXPIRE_DISABLED`, `AUTOMATION_DISABLED` và `PUSH_DISABLED`.
+Nếu chạy nhiều bản API cùng lúc, chỉ để một bản chạy tác vụ định kỳ. Các bản còn lại đặt `true` cho `SLA_MONITOR_DISABLED`, `LEAD_MONITOR_DISABLED`, `COLLECTION_CRON_DISABLED`, `CONTRACT_CRON_DISABLED`, `RFM_MONTHLY_DISABLED`, `LOYALTY_EXPIRE_DISABLED`, `AUTOMATION_DISABLED`, `PUSH_DISABLED` và `MARKETPLACE_SYNC_DISABLED`.
 
 ## Cấu trúc
 
@@ -163,31 +178,35 @@ Gán vai trò cho nhân viên ở màn Nhân sự của thoho-crm-admin. Tài kh
 
 ### Kênh bán
 
-| Nhóm          | Đường dẫn                  | Ghi chú                                                                                        |
-| ------------- | -------------------------- | ---------------------------------------------------------------------------------------------- |
-| Quầy          | `/pos-profiles`            | Mỗi quầy có khách lẻ riêng, mức chênh lệch tiền mặt cho phép                                   |
-| Ca            | `/pos-shifts`              | `open`, `current`, `cash-move`, `close` (nhập số thực đếm), `:id/approve`                      |
-| Hóa đơn quầy  | `/pos-sales`               | `quote` (tính tiền giỏ hàng, không lưu), bán (giá lấy từ bảng giá), `:id/return`, `:id/cancel` |
-| Gian hàng sàn | `/marketplace-shops`       | Ghép mã `:id/maps`, tính tồn đẩy lên sàn `:id/stock-push`                                      |
-| Đơn sàn       | `/marketplace-orders`      | `ingest`, `status`, `:id/receive-return`, `summary`; lọc `needsMapping`, `unpaidOverdue`       |
-| Đối soát sàn  | `/marketplace-settlements` | Nhập kỳ sàn trả tiền, so từng đơn                                                              |
-| Nhà phân phối | `/distributors`            | Hồ sơ, gán điểm bán, `stock-moves`, `stock-report?from&to`                                     |
-| Đơn bán ra    | `/distributor-orders`      | Tạo, `confirm` (kiểm tồn), `deliver`, `return`, `cancel`                                       |
+| Nhóm          | Đường dẫn                  | Ghi chú                                                                                                                                                      |
+| ------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Quầy          | `/pos-profiles`            | Mỗi quầy có khách lẻ riêng, mức chênh lệch tiền mặt cho phép                                                                                                 |
+| Ca            | `/pos-shifts`              | `open`, `current`, `cash-move`, `close` (nhập số thực đếm), `:id/approve`                                                                                    |
+| Hóa đơn quầy  | `/pos-sales`               | `quote` (tính tiền giỏ hàng, không lưu), bán (giá lấy từ bảng giá), `:id/return`, `:id/cancel`                                                               |
+| Gian hàng sàn | `/marketplace-shops`       | Ghép mã `:id/maps`, tính thử tồn `:id/stock-push`, đẩy thật `:id/stock-send`; kết nối `:id/connection`, `:id/connect-url`, `:id/connect`, kéo đơn `:id/pull` |
+| Đơn sàn       | `/marketplace-orders`      | `ingest`, `status`, `:id/receive-return`, `summary`; lọc `needsMapping`, `unpaidOverdue`                                                                     |
+| Đối soát sàn  | `/marketplace-settlements` | Nhập kỳ sàn trả tiền, so từng đơn                                                                                                                            |
+| Nhà phân phối | `/distributors`            | Hồ sơ, gán điểm bán, `stock-moves`, `stock-report?from&to`                                                                                                   |
+| Đơn bán ra    | `/distributor-orders`      | Tạo, `confirm` (kiểm tồn), `deliver`, `return`, `cancel`                                                                                                     |
 
 - Quầy: một thu ngân một ca, một quầy một ca (chỉ mục duy nhất trong CSDL); không ca không bán; thu ngân không thấy số hệ thống khi ca đang mở; chênh lệch vượt mức phải ghi lý do; quản lý duyệt, không tự duyệt; giảm giá tay và hủy hóa đơn cần vai trò `QUAN_LY_CUA_HANG`; trả hàng hoàn đúng hình thức đã trả; gửi lại cùng `clientRef` không tạo trùng.
 - Sàn: chống trùng theo gian hàng + mã đơn; mã chưa ghép vào hàng chờ, ghép xong tự giải phóng; trạng thái chỉ tiến, không lùi; sàn báo hoàn chỉ là "đang hoàn" tới khi kho nhận; giá trị bán = tiền hàng − người bán giảm, phí sàn ghi riêng; đơn không có khách dùng khách chung của gian hàng.
 - Nhà phân phối: giao hàng từ đơn hàng công ty cho khách có hồ sơ nhà phân phối thì tự ghi nhập vào sổ tồn của họ; đơn bán ra không tạo doanh thu công ty; vượt tồn thì cảnh báo hoặc chặn theo cấu hình; điểm bán chỉ thuộc một nhà phân phối mỗi nhóm hàng tại một thời điểm, đơn ngoài địa bàn được đánh dấu.
 - Cổng nhà phân phối `/portal` (QT-83), thưởng `/distributor-bonuses`, tài khoản cổng `/distributor-accounts`.
-- Chưa làm: trừ tồn kho công ty và hóa đơn điện tử (thuộc hệ thống kho/kế toán), kết nối API thật của sàn.
+- Kết nối sàn: mã truy cập mã hóa AES-256-GCM; mốc kéo đơn chỉ tiến khi mọi đơn trong lượt đã ghi xong; mặt hàng không gửi số tồn thì giữ nguyên trên sàn.
+- Chưa làm: trừ tồn kho công ty (thuộc WMS).
 
 ### Tài chính
 
-| Nhóm      | Đường dẫn        | Ghi chú                                                                                                                                                                       |
-| --------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hợp đồng  | `/contracts`     | Tạo từ báo giá đã chấp nhận hoặc nhập tay; `review`, `sign`, `terminate`, `renew`; ký xong không sửa                                                                          |
-| Hóa đơn   | `/invoices`      | Giao hàng tự sinh đề nghị; `:id/issue` ghi số + ký hiệu (không trùng), tính hạn theo điều khoản, tự gắn tiền cọc; `aging`, `statement/:customerId`, `notes`, `collection-run` |
-| Phiếu thu | `/payments`      | Gắn vào từng hóa đơn (QT-39), phần dư là trả trước; tiền cọc gắn `salesOrderId`; `allocate`, `cancel`                                                                         |
-| Trả hàng  | `/sales-returns` | Không vượt số đã giao (QT-38), giá trả = giá thực bán (QT-37); `approve` (không tự duyệt), `receive`, `complete` → hóa đơn giảm                                               |
+| Nhóm            | Đường dẫn                                                                        | Ghi chú                                                                                                                                                                       |
+| --------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hợp đồng        | `/contracts`                                                                     | Tạo từ báo giá đã chấp nhận hoặc nhập tay; `review`, `sign`, `terminate`, `renew`; ký xong không sửa                                                                          |
+| Hóa đơn         | `/invoices`                                                                      | Giao hàng tự sinh đề nghị; `:id/issue` ghi số + ký hiệu (không trùng), tính hạn theo điều khoản, tự gắn tiền cọc; `aging`, `statement/:customerId`, `notes`, `collection-run` |
+| Phiếu thu       | `/payments`                                                                      | Gắn vào từng hóa đơn (QT-39), phần dư là trả trước; tiền cọc gắn `salesOrderId`; `allocate`, `cancel`                                                                         |
+| Trả hàng        | `/sales-returns`                                                                 | Không vượt số đã giao (QT-38), giá trả = giá thực bán (QT-37); `approve` (không tự duyệt), `receive`, `complete` → hóa đơn giảm                                               |
+| Hóa đơn điện tử | `/invoices/einvoice/config`, `/invoices/:id/einvoice/publish`, `preview`, `file` | Chưa rõ kết quả lần trước thì tra với nhà cung cấp trước khi gửi lại, để không phát hành hai lần                                                                              |
+| Ngân hàng       | `/bank-transactions`                                                             | `import` sao kê, `:id/confirm` thành phiếu thu, `:id/ignore`, `:id/restore`; gợi ý theo mã chứng từ, khách, số tiền, kế toán quyết định                                       |
+| Bút toán        | `/accounting-exports`                                                            | Excel hóa đơn, hóa đơn giảm, thu chi trong kỳ; không gồm bán tại quầy và đơn sàn                                                                                              |
 
 - Hạn mức: nợ dự kiến = phần chưa xuất hóa đơn của đơn mở + hóa đơn chưa thu − tiền trả trước. Xác nhận đơn bị giữ khi vượt hạn mức hoặc có nợ quá hạn hơn `CREDIT_OVERDUE_HOLD_DAYS` ngày (QT-33).
 - Tuổi nợ: sắp đến hạn 5 ngày tự nhắc; 1–30 ngày giao người phụ trách gọi; 31–60 báo trưởng nhóm; trên 60 báo kế toán trưởng. Mỗi mốc chỉ tạo việc một lần.
@@ -209,7 +228,7 @@ Gán vai trò cho nhân viên ở màn Nhân sự của thoho-crm-admin. Tài kh
 | Hoạt động  | `/activities`   | Hoàn thành phải có kết quả; cơ hội mở phải có việc kế tiếp (QT-43) — `opportunities-without-next`                                                                      |
 | Tuyến      | `/routes`       | Thứ trong tuần 1–7, tuần/2 tuần; `my-day`, `kpis?from&to`                                                                                                              |
 | Viếng thăm | `/visits`       | `check-in` (xa hơn bán kính thì đánh dấu bất thường, không chặn — QT-41; lưu giờ máy và giờ chủ — QT-42; `clientRef` chống trùng), `:id/check-out` có ảnh              |
-| Tệp        | `/files/upload` | Lưu đĩa `UPLOAD_DIR`, phục vụ ở `/files/...`                                                                                                                           |
+| Tệp        | `/files/upload` | Lưu đĩa `UPLOAD_DIR` hoặc S3, phục vụ ở `/files/...`                                                                                                                   |
 | RFM        | `/rfm`          | `run`, `runs`, `customers`, `customer/:id`; tự chạy ngày 1 hằng tháng                                                                                                  |
 | Tích điểm  | `/loyalty`      | Cộng khi đơn đã giao và thu đủ (QT-50), trả hàng trừ lại; điểm hết hạn, dùng điểm gần hết hạn trước (QT-51); quầy, báo giá và đơn hàng đổi điểm thành giảm giá (QT-52) |
 
@@ -223,17 +242,17 @@ Gán vai trò cho nhân viên ở màn Nhân sự của thoho-crm-admin. Tài kh
 
 ### Các nhóm khác
 
-| Nhóm                | Đường dẫn                                                                | Ghi chú                                                                      |
-| ------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| Thiết lập tiềm năng | `/lead-rules`, `/web-forms`                                              | Chấm điểm, chia tự động; quá hạn liên hệ thì báo quản lý rồi thu hồi (QT-15) |
-| Bể cơ hội           | `/opportunities/pool`                                                    | Cơ hội bỏ quên (QT-26)                                                       |
-| Gộp hồ sơ           | `/customer-merges`                                                       | Đề nghị, duyệt, chuyển toàn bộ chứng từ                                      |
-| Bảo hành            | `/warranties`, `/warranty-claims`                                        | Theo số sê-ri                                                                |
-| Thông báo           | `/notifications`                                                         | Hộp thông báo của từng người, đẩy qua Expo                                   |
-| Tổng đài            | `/calls`, `/call-lists`, `/call-settings`                                | Cuộc nhỡ tự tạo việc gọi lại; ghi âm hết hạn tự xóa                          |
-| Tiếp thị tự động    | `/automations`, `/ab-tests`, `/attribution`                              | Kịch bản có phiên bản; mọi tin vẫn qua cổng kiểm tra đồng ý                  |
-| Bàn giao            | `/employees/:id/handover`                                                | Chuyển mọi việc trước khi khóa tài khoản                                     |
-| Công khai           | `/api/public/...`: `forms/:key`, `t/:id/:index`, `u/:id`, `calls/events` | Không cần đăng nhập; sự kiện tổng đài phải có `x-webhook-secret`             |
+| Nhóm                | Đường dẫn                                                                                                      | Ghi chú                                                                      |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Thiết lập tiềm năng | `/lead-rules`, `/web-forms`                                                                                    | Chấm điểm, chia tự động; quá hạn liên hệ thì báo quản lý rồi thu hồi (QT-15) |
+| Bể cơ hội           | `/opportunities/pool`                                                                                          | Cơ hội bỏ quên (QT-26)                                                       |
+| Gộp hồ sơ           | `/customer-merges`                                                                                             | Đề nghị, duyệt, chuyển toàn bộ chứng từ                                      |
+| Bảo hành            | `/warranties`, `/warranty-claims`                                                                              | Theo số sê-ri                                                                |
+| Thông báo           | `/notifications`                                                                                               | Hộp thông báo của từng người, đẩy qua Expo                                   |
+| Tổng đài            | `/calls`, `/call-lists`, `/call-settings`                                                                      | Cuộc nhỡ tự tạo việc gọi lại; ghi âm hết hạn tự xóa                          |
+| Tiếp thị tự động    | `/automations`, `/ab-tests`, `/attribution`                                                                    | Kịch bản có phiên bản; mọi tin vẫn qua cổng kiểm tra đồng ý                  |
+| Bàn giao            | `/employees/:id/handover`                                                                                      | Chuyển mọi việc trước khi khóa tài khoản                                     |
+| Công khai           | `/api/public/...`: `forms/:key`, `t/:id/:index`, `u/:id`, `calls/events`, `marketplace/callback`, `bank/sepay` | Không cần đăng nhập; sự kiện tổng đài phải có `x-webhook-secret`             |
 
 Giá vốn và lãi gộp bị ẩn khỏi phản hồi với vai trò không được xem (`HideCostInterceptor`).
 

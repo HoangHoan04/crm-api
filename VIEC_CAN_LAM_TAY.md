@@ -12,8 +12,8 @@ Phần code của 3 repo (thoho-crm-api, thoho-crm-admin, thoho-crm-mobile) đã
 - [ ] **Xóa tài khoản và dữ liệu thử nghiệm.** Các tài khoản NVKD01, TN01, KT01, CS01, MK01, DPO01, TNG01, TNG02, QLCH01, SAN01, KENH01 đều dùng mật khẩu `123456`. Khách "Công ty TNHH Minh Phát (ví dụ)", các đơn, hóa đơn, phiếu thu, tuyến "Tuyến Q1" là dữ liệu chạy thử. Cách gọn nhất là tạo CSDL mới rồi chạy migration.
 - [ ] **Đặt các khóa bí mật thật** trong `.env` của máy chủ: khóa JWT, mật khẩu PostgreSQL, Redis. Không dùng giá trị trong `.env.example`.
 - [ ] **Chỉ bật lịch tự chạy ở một máy chủ.** Nhắc nợ, nhắc gia hạn hợp đồng, phân nhóm RFM, hết hạn điểm và chụp dự báo chạy ngay trong tiến trình API. Nếu chạy 2 bản API trở lên, đặt các biến dưới đây thành `true` ở các bản còn lại để không tạo việc trùng:
-  `COLLECTION_CRON_DISABLED`, `CONTRACT_CRON_DISABLED`, `RFM_MONTHLY_DISABLED`, `LOYALTY_EXPIRE_DISABLED`, `SLA_MONITOR_DISABLED`, `LEAD_MONITOR_DISABLED`, `AUTOMATION_DISABLED`, `PUSH_DISABLED`.
-- [ ] **Chạy migration trên CSDL thật:** `yarn migration:run`. Bản này thêm 2 migration (cổng nhà phân phối, tổng đài, tiếp thị tự động, thông báo, bảo hành). Sao lưu trước khi chạy.
+  `COLLECTION_CRON_DISABLED`, `CONTRACT_CRON_DISABLED`, `RFM_MONTHLY_DISABLED`, `LOYALTY_EXPIRE_DISABLED`, `SLA_MONITOR_DISABLED`, `LEAD_MONITOR_DISABLED`, `AUTOMATION_DISABLED`, `PUSH_DISABLED`, `MARKETPLACE_SYNC_DISABLED`.
+- [ ] **Chạy migration trên CSDL thật:** `yarn migration:run`. Bản mới nhất thêm 2 migration (kết nối sàn, hóa đơn điện tử, giao dịch ngân hàng và quyền cho kế toán, giám đốc). Sao lưu trước khi chạy.
 - [ ] **Bật HTTPS** cho API và trang quản trị; giới hạn CORS đúng tên miền trang quản trị.
 - [ ] **Sao lưu CSDL hằng ngày** và thử khôi phục một lần.
 - [ ] **Theo dõi lỗi và nhật ký** (ví dụ Sentry, Grafana/Loki), cảnh báo khi API ngừng.
@@ -34,22 +34,35 @@ Phần code của 3 repo (thoho-crm-api, thoho-crm-admin, thoho-crm-mobile) đã
 | `SMS_GATEWAY_URL`, `SMS_GATEWAY_TOKEN`, `ZALO_GATEWAY_URL`, `ZALO_GATEWAY_TOKEN` | Cổng gửi SMS, Zalo | trống |
 | `CALL_GATEWAY_URL`, `CALL_GATEWAY_TOKEN`, `CALL_WEBHOOK_SECRET` | Tổng đài | trống |
 | `EXPO_ACCESS_TOKEN` | Chỉ cần khi bật bảo mật thông báo đẩy ở tài khoản Expo | trống |
+| `INTEGRATION_SECRET` | Khóa mã hóa mã truy cập của sàn. Đặt chuỗi ngẫu nhiên dài, đổi khóa thì phải kết nối lại mọi gian hàng | dùng `KEY_SECRET` |
+| `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY` | Ứng dụng Shopee | trống |
+| `LAZADA_APP_KEY`, `LAZADA_APP_SECRET` | Ứng dụng Lazada | trống |
+| `TIKTOK_APP_KEY`, `TIKTOK_APP_SECRET`, `TIKTOK_SERVICE_ID` | Ứng dụng TikTok Shop | trống |
+| `EINVOICE_PROVIDER` và `EINVOICE_VIETTEL_*` hoặc `EINVOICE_GATEWAY_*` | Hóa đơn điện tử | trống |
+| `EINVOICE_ZERO_VAT_CODE` | Cách gửi thuế suất 0: `0`, `-2` (không chịu thuế), `-1` (không kê khai) | 0 |
+| `SEPAY_WEBHOOK_SECRET` hoặc `SEPAY_API_KEY` | Nhận giao dịch ngân hàng từ SePay | trống |
+| `ACC_RECEIVABLE`, `ACC_REVENUE`, `ACC_RETURNS`, `ACC_VAT_OUT`, `ACC_CASH`, `ACC_BANK` | Tài khoản khi xuất bút toán | 131, 5111, 5212, 33311, 1111, 1121 |
+| `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Lưu tệp trên S3 hoặc MinIO | trống |
 | `EXPO_PUBLIC_API_URL` (thoho-crm-mobile) | Địa chỉ API cho app | `http://localhost:4041` |
 | `VITE_API_BASE_URL` (thoho-crm-admin) | Địa chỉ API cho trang quản trị | |
 
 ## 3. Kết nối với hệ thống bên ngoài (cần hợp đồng hoặc tài khoản)
 
-Phần gửi email, SMS, Zalo, gọi điện và thông báo đẩy đã viết xong, điền biến môi trường là chạy. Các mục còn lại phải có tài khoản hoặc tài liệu API của đối tác rồi mới viết được đoạn nối.
+Code đã viết xong cho mọi mục dưới đây trừ Kho và Chấm công, điền biến môi trường là dùng được. Phần sàn, hóa đơn điện tử và SePay viết theo tài liệu công khai của họ, mới thử với máy chủ giả lập, nên phải thử với tài khoản thật trước khi dùng cho khách.
 
 - [ ] **Email:** điền `SMTP_HOST` và tài khoản gửi. Cấu hình SPF, DKIM cho tên miền để thư không vào mục rác. Chưa điền thì tin chỉ được ghi nhật ký với mã `local-…`, không tới khách.
 - [ ] **SMS thương hiệu, Zalo ZNS:** đăng ký tên thương hiệu và mẫu tin với nhà cung cấp. Hệ thống gửi POST `{ to, content, reference }` kèm `Authorization: Bearer <token>`, chờ trả `{ id }`. Nhà cung cấp dùng định dạng khác thì cần một dịch vụ trung gian nhỏ hoặc sửa `message-provider.service.ts`.
 - [ ] **Tổng đài:** thuê đầu số và máy lẻ. Lệnh gọi ra là POST `{ extension, to, reference }` tới `CALL_GATEWAY_URL`. Yêu cầu nhà cung cấp gửi sự kiện về `https://<api>/api/public/calls/events`, kèm header `x-webhook-secret` bằng `CALL_WEBHOOK_SECRET`. Mỗi sự kiện là JSON `{ callId, event, direction, phone, extension, at, recordingUrl }`, với `event` là `ringing`, `answered`, `ended` hoặc `recording`. Chưa có tổng đài thì màn Bàn gọi vẫn tra số và ghi cuộc gọi bằng tay được.
-- [ ] **Hóa đơn điện tử:** kế toán đang ghi số hóa đơn bằng tay trên màn Hóa đơn. Khi ký hợp đồng với nhà cung cấp (VNPT, Viettel, MISA, BKAV…), nối API để tự lấy số và ký hiệu.
+- [ ] **Hóa đơn điện tử, dùng Viettel S-Invoice:** xin tài khoản API, mẫu số và ký hiệu hóa đơn. Đặt `EINVOICE_PROVIDER=viettel` và các biến `EINVOICE_VIETTEL_*`. Phát hành thử trên môi trường thử của họ (đổi `EINVOICE_VIETTEL_URL`) và để kế toán xem bản PDF trước khi chạy thật, vì hóa đơn đã phát hành không xóa được.
+- [ ] **Hóa đơn điện tử, dùng nhà cung cấp khác (VNPT, MISA, BKAV…):** cần một dịch vụ trung gian nhỏ, định dạng ghi trong `src/modules/finance/einvoice.provider.ts`. Đặt `EINVOICE_PROVIDER=gateway`, `EINVOICE_GATEWAY_URL`. Chưa nối thì kế toán vẫn ghi số bằng tay như trước.
 - [ ] **Kho:** trừ tồn khi giao, giá vốn thật. Lãi gộp trong báo cáo đang dùng giá vốn trên danh mục hàng.
-- [ ] **Kế toán:** chuyển phiếu thu, hóa đơn, hóa đơn giảm sang sổ kế toán.
-- [ ] **Ngân hàng:** đọc sao kê để gợi ý phiếu thu tự động (hiện kế toán ghi tay).
-- [ ] **Sàn thương mại điện tử:** API Shopee, Lazada, TikTok Shop, Tiki để kéo đơn và đẩy tồn (hiện có đường nhập đơn và đối soát, chưa kết nối thật).
-- [ ] **Lưu ảnh:** ảnh đang lưu trên đĩa máy chủ API. Khi chạy nhiều máy chủ hoặc dùng container, chuyển sang S3 hoặc MinIO (sửa `FileService`).
+- [ ] **Kế toán:** vào Thu tiền › Xuất bút toán để lấy tệp Excel. Nếu phần mềm của công ty đòi đúng thứ tự cột riêng thì cần mẫu nhập của họ để sửa code.
+- [ ] **Ngân hàng, tự động:** đăng ký SePay và nối tài khoản ngân hàng, tạo webhook gọi về `https://<api>/api/public/bank/sepay`, chọn xác thực bằng chữ ký rồi đặt khóa vào `SEPAY_WEBHOOK_SECRET` (hoặc khóa API vào `SEPAY_API_KEY`).
+- [ ] **Ngân hàng, nhập tay:** không cần đăng ký gì. Tải sao kê .xlsx hoặc .csv rồi nhập ở Tài chính & công nợ › Giao dịch ngân hàng. Thử một tệp thật của từng ngân hàng, vì mỗi nơi đặt tên cột một kiểu.
+- [ ] **Shopee, Lazada, TikTok Shop:** đăng ký tài khoản nhà phát triển và tạo ứng dụng loại quản lý đơn và sản phẩm: [Shopee](https://open.shopee.com), [Lazada](https://open.lazada.com), [TikTok Shop](https://partner.tiktokshop.com). Khai địa chỉ nhận kết quả là `https://<api>/api/public/marketplace/callback`, đặt mã ứng dụng vào biến môi trường, rồi vào Kênh bán › Gian hàng sàn, mở gian hàng và bấm Kết nối.
+- [ ] **Tiki:** lấy Client ID, Client Secret của gian hàng ở [Tiki Open](https://open.tiki.vn), nhập thẳng ở trang chi tiết gian hàng. Muốn đẩy tồn thì điền thêm mã kho của Tiki.
+- [ ] **Sau khi kết nối mỗi sàn:** kéo thử, đối chiếu vài đơn (số lượng, giá, giảm giá, trạng thái) với trang người bán; đẩy tồn thử một mã rồi mới làm hàng loạt. Tiền sàn trả vẫn nhập tệp ở Đối soát sàn.
+- [ ] **Lưu ảnh:** mặc định lưu trên đĩa máy chủ API. Khi chạy nhiều máy chủ hoặc dùng container, tạo kho S3 hoặc MinIO rồi đặt các biến `S3_*`. Ảnh cũ trên đĩa vẫn xem được chừng nào còn thư mục cũ.
 - [ ] **Chấm công (HRM):** nếu muốn lấy check-in đi tuyến làm công, cần nối với hệ thống nhân sự.
 
 ## 4. Dữ liệu danh mục công ty phải nhập
@@ -79,6 +92,7 @@ Phần gửi email, SMS, Zalo, gọi điện và thông báo đẩy đã viết 
 - [ ] **Luật sư hoặc người phụ trách dữ liệu cá nhân:** rà thời hạn phản hồi yêu cầu của chủ thể dữ liệu, cách tính ngày (ngày làm việc hay ngày lịch), mẫu câu xin đồng ý.
 - [ ] **Quy định chống tin rác:** giờ gửi quảng cáo, số tin mỗi ngày, cách từ chối nhận tin.
 - [ ] **Kế toán trưởng:** thời điểm lập hóa đơn (code đang lập đề nghị khi giao hàng, như tài liệu nghiệp vụ), cách xử lý hóa đơn điều chỉnh giảm khi trả hàng, cách tính hoa hồng trên tiền thu trước thuế.
+- [ ] **Kế toán trưởng, phần mới:** các tài khoản trong tệp bút toán có đúng chế độ kế toán của công ty không; hàng thuế suất 0 gửi hóa đơn điện tử theo cách nào (`EINVOICE_ZERO_VAT_CODE`); bán tại quầy và đơn sàn đang không nằm trong tệp bút toán, cần hạch toán ra sao.
 - [ ] **Ghi âm cuộc gọi:** luật sư duyệt câu báo ghi âm và thời hạn lưu.
 - [ ] **Thông báo cho nhân viên đi tuyến bằng văn bản** rằng app lấy vị trí khi họ bấm check-in, chỉ trong giờ làm việc (QT-44).
 
@@ -87,6 +101,8 @@ Phần gửi email, SMS, Zalo, gọi điện và thông báo đẩy đã viết 
 - Hủy phiếu thu đã tính vào kỳ hoa hồng đã khóa bị chặn (chủ ý); phải lập phiếu chi hoàn hoặc điều chỉnh ở kỳ sau.
 - Khi mất mạng, quầy bán và đơn điểm bán dùng giá, danh mục đã tải lúc còn mạng. Quầy phải mở ca khi còn mạng, và không đóng được ca khi còn hóa đơn chưa gửi.
 - Tồn kho và giá vốn thật chưa có cho tới khi nối WMS.
+- Số tồn đẩy lên sàn đang nhập tay ở trang gian hàng cho tới khi nối WMS.
+- Hóa đơn điều chỉnh, thay thế làm trên trang của nhà cung cấp rồi ghi số vào CRM.
 - Trang quản trị nhận thông báo bằng chuông trong trang (tự làm mới), chưa có thông báo của trình duyệt.
 
 ## 7. Cài app lên điện thoại

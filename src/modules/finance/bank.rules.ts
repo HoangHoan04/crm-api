@@ -145,6 +145,7 @@ export interface Suggestion {
   invoiceId?: string;
   salesOrderId?: string;
   label: string;
+  outstanding: number;
   confidence: 'high' | 'medium' | 'low';
   reason: string;
 }
@@ -202,6 +203,7 @@ export function suggestMatches(
       customerName: i.customerName,
       ...(i.kind === 'invoice' ? { invoiceId: i.id } : { salesOrderId: i.id }),
       label: i.code,
+      outstanding: i.outstanding,
       confidence,
       reason,
     });
