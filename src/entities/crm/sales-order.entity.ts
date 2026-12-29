@@ -83,6 +83,12 @@ export class SalesOrderEntity extends PrimaryBaseEntity {
   @Column({ type: 'numeric', precision: 18, scale: 2, default: 0 })
   redeemAmount: number;
   @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) confirmedAt?: Date;
+  @ApiPropertyOptional({ description: 'Lúc chuyển sang Kho vận; có thì số giao do Kho vận báo' })
+  @Column({ type: 'timestamptz', nullable: true })
+  wmsSentAt?: Date;
+  @ApiPropertyOptional({ description: 'Số đơn ở Kho vận' })
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  wmsNo?: string;
   @ApiPropertyOptional()
   @Column({ type: 'varchar', length: 500, nullable: true })
   closeReason?: string;
@@ -143,6 +149,15 @@ export class SalesOrderLineEntity extends PrimaryBaseEntity {
   @ApiPropertyOptional()
   @Column({ type: 'numeric', precision: 18, scale: 2, nullable: true })
   unitCost?: number;
+  @ApiPropertyOptional({ description: 'Tổng giá vốn phần đã giao, do Kho vận báo' })
+  @Column({ type: 'numeric', precision: 18, scale: 2, nullable: true })
+  issuedCost?: number;
+  @ApiPropertyOptional({ description: 'Kho đang giữ cho dòng này' })
+  @Column({ type: 'numeric', precision: 18, scale: 4, nullable: true })
+  reservedQty?: number;
+  @ApiPropertyOptional({ description: 'Kho còn thiếu' })
+  @Column({ type: 'numeric', precision: 18, scale: 4, nullable: true })
+  shortageQty?: number;
 
   @ManyToOne(() => SalesOrderEntity, o => o.lines)
   @JoinColumn({ name: 'salesOrderId' })

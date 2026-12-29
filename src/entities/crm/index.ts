@@ -21,3 +21,4 @@ export * from './call-center.entity';
 export * from './automation.entity';
 export * from './lead-intake.entity';
 export * from './warranty.entity';
+export * from './wms.entity';

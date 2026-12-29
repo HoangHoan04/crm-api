@@ -19,6 +19,7 @@ import { ActionLogModule } from '../action-log';
 import { EngagementModule } from '../engagement';
 import { NumberSeriesModule } from '../number-series';
 import { PrivacyModule } from '../privacy';
+import { WmsModule } from '../wms';
 import { AccountingExportService } from './services/accounting-export.service';
 import { BankService } from './services/bank.service';
 import { ContractService } from './services/contract.service';
@@ -59,6 +60,7 @@ const services = [
     NumberSeriesModule,
     EngagementModule,
     PrivacyModule,
+    WmsModule,
   ],
   exports: services,
 })

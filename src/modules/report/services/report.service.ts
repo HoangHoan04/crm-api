@@ -48,7 +48,7 @@ export class ReportService {
     );
     const [rev] = await this.m.query(
       `SELECT COALESCE(SUM(CASE WHEN i.kind = 'invoice' THEN il."netAmount" ELSE -il."netAmount" END),0) AS revenue,
-              COALESCE(SUM(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * il.qty * COALESCE(ol."unitCost", p."standardCost", 0)),0) AS cost,
+              COALESCE(SUM(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * il.qty * COALESCE(ol."issuedCost" / NULLIF(ol."deliveredQty", 0), ol."unitCost", p."standardCost", 0)),0) AS cost,
               COALESCE(SUM(CASE WHEN i.kind = 'credit_note' THEN il."netAmount" ELSE 0 END),0) AS returns
          FROM invoices i JOIN invoice_lines il ON il."invoiceId" = i.id AND il."isDeleted" = false
          JOIN sales_orders o ON o.id = i."salesOrderId"

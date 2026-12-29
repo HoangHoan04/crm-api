@@ -20,6 +20,7 @@ import { TypeOrmExModule } from '~/typeorm';
 import { ActionLogModule } from '../action-log';
 import { NotificationModule } from '../notification';
 import { NumberSeriesModule } from '../number-series';
+import { WmsModule } from '../wms';
 import { CustomerCreditService } from './services/customer-credit.service';
 import { PriceListService } from './services/price-list.service';
 import { QuotationService } from './services/quotation.service';
@@ -65,6 +66,7 @@ const services = [
     ActionLogModule,
     NumberSeriesModule,
     NotificationModule,
+    WmsModule,
   ],
   exports: services,
 })

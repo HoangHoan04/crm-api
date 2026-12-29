@@ -10,6 +10,7 @@ import { PaginationDto, UserDto } from '~/dto';
 import { ContactEntity, CustomerEntity, LeadEntity, OpportunityEntity } from '~/entities';
 import { ContactRepo, CustomerRepo } from '~/repositories';
 import { UnaccentILike } from '~/typeorm/custom-operator';
+import { WmsLinkService } from '../wms/services/wms-link.service';
 import { ActionLogService } from '../action-log/action-log.service';
 import { I18nCustomService } from '../i18n-custom-module/i18n.service';
 import { NumberSeriesService } from '../number-series/number-series.service';
@@ -39,6 +40,7 @@ export class CustomerService {
     private readonly numberSeries: NumberSeriesService,
     private readonly i18n: I18nCustomService,
     private readonly actionLogService: ActionLogService,
+    private readonly wms: WmsLinkService,
   ) {}
 
   private async log(
@@ -164,6 +166,7 @@ export class CustomerService {
       createdBy: user.id,
     });
     await this.repo.insert(item);
+    await this.wms.customerSaved([item.id!]);
     await this.log(user, item.id, 'CREATE', `Tạo khách hàng: ${item.name}`, {}, item);
     return item;
   }
@@ -190,6 +193,7 @@ export class CustomerService {
     if (dto.email !== undefined) data.email = normalizeEmail(dto.email);
     if (dto.taxCode !== undefined) data.taxCode = dto.taxCode?.trim() || null;
     await this.repo.update(id, data);
+    await this.wms.customerSaved([id]);
     await this.log(user, id, 'UPDATE', `Cập nhật khách hàng: ${item.name}`, item, data);
     return { message: this.i18n.commonTranslate('update_success') };
   }
@@ -219,9 +223,11 @@ export class CustomerService {
     return { message: this.i18n.commonTranslate('update_success') };
   }
 
+  @DefTransaction()
   async setActive(user: UserDto, id: string, isActive: boolean): Promise<SuccessResponse> {
     const item = await this.getOrFail(id);
     await this.repo.update(id, { isActive, updatedBy: user.id });
+    await this.wms.customerSaved([id]);
     await this.log(
       user,
       id,
@@ -250,6 +256,7 @@ export class CustomerService {
       { customerId: id, isDeleted: false },
       { isDeleted: true, deletedAt: now, deletedBy: user.id, updatedBy: user.id },
     );
+    await this.wms.customerSaved([id]);
     await this.log(user, id, 'DELETE', `Xóa khách hàng: ${item.name}`, item, { isDeleted: true });
     return { message: this.i18n.commonTranslate('delete_success') };
   }

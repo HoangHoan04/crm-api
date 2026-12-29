@@ -7,6 +7,7 @@ import { BusinessException } from '~/common/systems/exceptions';
 import { PaginationDto, UserDto } from '~/dto';
 import { ContactEntity, CustomerEntity } from '~/entities';
 import { CustomerMergeRequestRepo, CustomerRepo } from '~/repositories';
+import { WmsLinkService } from '../wms/services/wms-link.service';
 import { ActionLogService } from '../action-log/action-log.service';
 import { I18nCustomService } from '../i18n-custom-module/i18n.service';
 import { CreateMergeRequestDto, DecideMergeDto, MergeFilterDto } from './dto';
@@ -86,6 +87,7 @@ export class CustomerMergeService {
     private readonly customers: CustomerRepo,
     private readonly i18n: I18nCustomService,
     private readonly actionLog: ActionLogService,
+    private readonly wms: WmsLinkService,
   ) {}
 
   private err(key: string): never {
@@ -282,6 +284,7 @@ export class CustomerMergeService {
       fill.channelRole = source.channelRole;
     if (Object.keys(fill).length)
       await this.customers.update(target.id, { ...fill, updatedBy: user.id });
+    await this.wms.customerSaved(both as string[]);
     return moved;
   }
 }

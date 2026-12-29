@@ -16,6 +16,7 @@ import { ActionLogService } from '../../action-log/action-log.service';
 import { LoyaltyService } from '../../engagement/services/loyalty.service';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
 import { NumberSeriesService } from '../../number-series/number-series.service';
+import { WmsLinkService } from '../../wms/services/wms-link.service';
 import { CreateReturnDto, ReturnFilterDto } from '../dto';
 import { invoiceStatus, outstandingOf, r2, returnLine, sumLines } from '../finance.rules';
 import { FinanceBase, vnDate } from './finance-base';
@@ -40,6 +41,7 @@ export class SalesReturnService extends FinanceBase {
     private readonly payments: PaymentService,
     private readonly loyalty: LoyaltyService,
     private readonly numberSeries: NumberSeriesService,
+    private readonly wms: WmsLinkService,
     i18n: I18nCustomService,
     actionLog: ActionLogService,
   ) {
@@ -127,6 +129,7 @@ export class SalesReturnService extends FinanceBase {
     return r;
   }
 
+  @DefTransaction()
   async approve(user: UserDto, id: string) {
     const r = await this.getOrFail(id);
     if (r.status !== 'draft') this.err('return_bad_status');
@@ -139,14 +142,17 @@ export class SalesReturnService extends FinanceBase {
       approvedAt: new Date(),
       updatedBy: user.id,
     });
+    await this.wms.returnApproved(id);
     await this.log(user, 'SalesReturnEntity', id, `Duyệt trả hàng ${r.code}`);
     return { message: this.i18n.commonTranslate('update_success') };
   }
 
+  @DefTransaction()
   async reject(user: UserDto, id: string, reason: string) {
     const r = await this.getOrFail(id);
     if (!['draft', 'approved'].includes(r.status)) this.err('return_bad_status');
     await this.repo.update(id, { status: 'rejected', qualityNote: reason, updatedBy: user.id });
+    await this.wms.returnCancelled(id);
     return { message: this.i18n.commonTranslate('update_success') };
   }
 

@@ -59,6 +59,11 @@ export class AdminProductController {
   @DefGet('select-box') selectBox() {
     return this.service.selectBox();
   }
+  @DefGet(':id/stock', { summary: 'Tồn bán được theo kho, do Kho vận báo' }) stock(
+    @Param('id') id: string,
+  ) {
+    return this.service.stock(id);
+  }
   @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
     return this.service.findOne(id);
   }

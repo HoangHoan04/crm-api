@@ -25,4 +25,11 @@ export class ProductEntity extends CatalogBaseEntity {
   @ApiPropertyOptional({ description: 'Lần cập nhật cuối từ Kho vận' })
   @Column({ type: 'timestamptz', nullable: true })
   sourceUpdatedAt?: Date;
+  @ApiPropertyOptional({ description: 'Mã hàng ở Kho vận; có thì mã, tên, đơn vị do Kho vận giữ' })
+  @Index('ux_products_wms_item', { unique: true, where: '"isDeleted" = false' })
+  @Column({ type: 'uuid', nullable: true })
+  wmsItemId?: string;
+  @ApiProperty({ description: 'Dịch vụ, không xuất kho' })
+  @Column({ type: 'boolean', default: false })
+  isService: boolean;
 }

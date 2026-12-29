@@ -31,6 +31,7 @@ import { CustomerModule } from '../customer';
 import { NotificationModule } from '../notification';
 import { NumberSeriesModule } from '../number-series';
 import { SalesModule } from '../sales';
+import { WmsModule } from '../wms';
 import { DistributorService } from './services/distributor.service';
 import { DistributorBonusService } from './services/distributor-bonus.service';
 import { MarketplaceService } from './services/marketplace.service';
@@ -82,6 +83,7 @@ const services = [
     SalesModule,
     EngagementModule,
     NotificationModule,
+    WmsModule,
   ],
   exports: services,
 })

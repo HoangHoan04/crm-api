@@ -36,6 +36,8 @@ import {
   round2,
   undeliveredShare,
 } from '../sales.rules';
+import { WmsLinkService } from '../../wms/services/wms-link.service';
+import { applyCumulative, orderStatusAfter } from '../../wms/wms.rules';
 import { CustomerCreditService } from './customer-credit.service';
 import { PriceListService } from './price-list.service';
 import { SalesLogService } from './sales-log.service';
@@ -57,6 +59,7 @@ export class SalesOrderService {
     private readonly commissions: CommissionService,
     private readonly loyalty: LoyaltyService,
     private readonly notices: NotificationService,
+    private readonly wms: WmsLinkService,
   ) {}
 
   private err(key: string): never {
@@ -85,7 +88,7 @@ export class SalesOrderService {
       new Date(),
     );
     for (const l of lines)
-      if (l.qty > 0)
+      if (l.qty !== 0)
         await this.repo.manager.insert(DistributorStockMoveEntity, {
           distributorId: o.customerId,
           productId: l.productId,
@@ -462,6 +465,7 @@ export class SalesOrderService {
       );
     if (!hold && o.opportunityId)
       await this.winOpportunity(user, o.opportunityId, Number(o.netAmount));
+    if (!hold) await this.wms.orderConfirmed(id);
     await this.log.approval(user, DOC, id, 'submit', 0, hold ? 'Vượt hạn mức nợ' : undefined);
     await this.log.action(
       user,
@@ -522,6 +526,7 @@ export class SalesOrderService {
       new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()),
     );
     if (o.opportunityId) await this.winOpportunity(user, o.opportunityId, Number(o.netAmount));
+    await this.wms.orderConfirmed(id);
     await this.log.approval(user, DOC, id, 'release', 0, comment);
     await this.log.action(
       user,
@@ -552,11 +557,15 @@ export class SalesOrderService {
   async recordDelivery(user: UserDto, id: string, dto: RecordDeliveryDto) {
     const o = await this.getOrFail(id);
     if (!['confirmed', 'in_progress'].includes(o.status)) this.err('order_not_deliverable');
-    const lines = await this.lineRepo.find({ where: { salesOrderId: id, isDeleted: false } });
+    const lines = await this.lineRepo.find({
+      where: { salesOrderId: id, isDeleted: false },
+      relations: { product: true },
+    });
     const byId = new Map(lines.map(l => [l.id, l]));
     for (const d of dto.lines) {
       const l = byId.get(d.lineId);
       if (!l) this.err('order_line_not_found');
+      if (this.wms.enabled && o.wmsSentAt && !l.product?.isService) this.err('delivery_by_wms');
       const next = Number(l.deliveredQty) + d.qty;
       if (next > maxDeliverable(Number(l.qty), Number(l.overDeliveryPercent)) + 1e-9)
         this.err('over_delivery');
@@ -594,6 +603,84 @@ export class SalesOrderService {
     };
   }
 
+  /**
+   * Kho vận báo số đã xuất cộng dồn của đơn: giao thêm thì đề nghị hóa đơn, đảo phiếu xuất thì trừ lại.
+   * Giá vốn thật của phần đã giao đi kèm, có thể báo lại nhiều lần khi giá vốn tính lại.
+   */
+  @DefTransaction()
+  async syncFromWms(
+    user: UserDto,
+    d: {
+      orderId: string;
+      wmsNo: string;
+      documents?: string[];
+      lines: { lineId: string; delivered: number; cost: number }[];
+    },
+  ) {
+    const id = d.orderId;
+    await this.repo.query(`SELECT id FROM sales_orders WHERE id = $1 FOR UPDATE`, [id]);
+    const o = await this.getOrFail(id);
+    const lines = await this.lineRepo.find({
+      where: { salesOrderId: id, isDeleted: false },
+      relations: { product: true },
+    });
+    const byId = new Map(lines.map(l => [l.id, l]));
+    for (const r of d.lines) {
+      const l = byId.get(r.lineId);
+      if (!l) this.err('order_line_not_found');
+      if (Number(r.cost) !== Number(l.issuedCost ?? 0))
+        await this.lineRepo.update(l.id!, { issuedCost: r.cost });
+    }
+    const changes = applyCumulative(
+      lines.map(l => ({ ...l, isService: !!l.product?.isService })),
+      d.lines,
+    );
+    if (o.wmsNo !== d.wmsNo) await this.repo.update(id, { wmsNo: d.wmsNo });
+    if (!changes.length) return;
+    for (const c of changes) {
+      byId.get(c.id)!.deliveredQty = c.after;
+      await this.lineRepo.update(c.id, { deliveredQty: c.after, updatedBy: user.id });
+    }
+    const deliveryStatus = deliveryStatusOf(
+      lines.map(l => ({ qty: Number(l.qty), deliveredQty: Number(l.deliveredQty) })),
+    );
+    const status = orderStatusAfter(o.status, deliveryStatus);
+    await this.repo.update(id, { deliveryStatus, status, updatedBy: user.id });
+    const invoice = await this.invoices.requestFromOrder(user, id);
+    if (!invoice) await this.invoices.refreshBilling(id);
+    await this.recordDistributorSellIn(
+      user,
+      o,
+      changes.map(c => ({ productId: byId.get(c.id)!.productId, qty: c.change })),
+    );
+    const back = changes.some(c => c.change < 0);
+    const ref = d.documents?.length ? ` (phiếu ${d.documents.join(', ')})` : '';
+    await this.log.action(
+      user,
+      'SalesOrderEntity',
+      id,
+      'UPDATE',
+      `Kho vận ${back ? 'đảo phiếu xuất' : 'giao hàng'} đơn ${o.code}${ref}`,
+      { status: o.status, deliveryStatus: o.deliveryStatus },
+      { status, deliveryStatus, changes },
+    );
+    const notice = { kind: 'order' as const, refType: 'sales_order', refId: id };
+    if (o.status === 'cancelled' && status !== 'cancelled')
+      await this.notices.toEmployees([o.ownerEmployeeId], {
+        ...notice,
+        title: `Đơn ${o.code} đã hủy nhưng kho đã giao`,
+        body: `Kho giao trước khi nhận lệnh hủy${ref}. Liên hệ khách để nhận lại hàng hoặc lập phiếu trả.`,
+      });
+    // Số đã lập hóa đơn lớn hơn số đã giao: chỉ kế toán biết hóa đơn đã gửi cơ quan thuế hay chưa.
+    const over = lines.filter(l => Number(l.billedQty) > Number(l.deliveredQty) + 1e-9);
+    if (back && over.length)
+      await this.notices.toRoles([CRM_ROLES.CREDIT], {
+        ...notice,
+        title: `Đơn ${o.code} có hóa đơn nhiều hơn số đã giao`,
+        body: `Kho đảo phiếu xuất: ${over.map(l => l.description).join(', ')}. Hủy đề nghị xuất hóa đơn hoặc lập hóa đơn điều chỉnh.`,
+      });
+  }
+
   /** QT-35: chưa giao gì thì hủy được; đã giao một phần thì chỉ đóng phần còn lại kèm lý do. */
   @DefTransaction()
   async cancelOrClose(user: UserDto, id: string, reason: string) {
@@ -621,6 +708,7 @@ export class SalesOrderService {
         `${status === 'cancelled' ? 'Hủy' : 'Đóng phần còn lại'} đơn ${o.code}`,
       );
     }
+    await this.wms.orderClosed(o, reason);
     await this.log.approval(user, DOC, id, 'cancel', 0, reason);
     await this.log.action(
       user,
@@ -668,6 +756,8 @@ export class SalesOrderService {
       this.log.approvals(DOC, id),
       this.credit.summary(o.customerId),
     ]);
+    const stock = await this.wms.available(lines.map(l => l.productId));
+    for (const l of lines as any[]) l.available = stock.get(l.productId) ?? null;
     return {
       message: this.i18n.commonTranslate('find_success'),
       data: { ...o, lines, approvals, credit: { ...credit, history: undefined } },

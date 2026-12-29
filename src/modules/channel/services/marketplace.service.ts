@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
+import { WmsLinkService } from '../../wms/services/wms-link.service';
 import { DefTransaction } from '~/common/core/decorator';
 import { BusinessException } from '~/common/systems/exceptions';
 import { PaginationDto, UserDto } from '~/dto';
@@ -52,6 +53,7 @@ export class MarketplaceService {
     private readonly settlementLines: MarketplaceSettlementLineRepo,
     private readonly customers: CustomerService,
     private readonly i18n: I18nCustomService,
+    private readonly wms: WmsLinkService,
   ) {}
 
   private err(key: string, args?: Record<string, any>): never {
@@ -203,20 +205,31 @@ export class MarketplaceService {
       }
       if (!missing) {
         await this.orders.update(o.id, { needsMapping: false });
+        await this.wms.marketplaceChanged(o.id!);
         released++;
       }
     }
     return released;
   }
 
+  /** Số nhập tay nếu có, không thì lấy tồn bán được từ Kho vận. */
+  async stockFor(dto: StockPushDto, productIds: string[]): Promise<Map<string, number>> {
+    return dto.items?.length
+      ? new Map(dto.items.map(i => [i.productId, i.available]))
+      : this.wms.available(productIds);
+  }
+
   /** Số tồn đẩy lên sàn cho từng mã đã ghép (QT-75). */
   async stockPush(id: string, dto: StockPushDto) {
     const s = await this.shopOrFail(id);
-    const avail = new Map(dto.items.map(i => [i.productId, i.available]));
     const maps = await this.maps.find({
       where: { shopId: id, isDeleted: false },
       relations: { product: true },
     });
+    const avail = await this.stockFor(
+      dto,
+      maps.map(m => m.productId),
+    );
     return {
       data: maps.map(m => ({
         platformSku: m.platformSku,
@@ -320,6 +333,7 @@ export class MarketplaceService {
       createdBy: user.id,
     } as any);
     for (const r of rows) await this.lines.insert({ orderId: id, ...r, createdBy: user.id } as any);
+    await this.wms.marketplaceChanged(id);
     return {
       message: this.i18n.commonTranslate(missing ? 'mp_order_needs_mapping' : 'create_success'),
       data: { id, needsMapping: missing },
@@ -327,6 +341,7 @@ export class MarketplaceService {
   }
 
   /** Cập nhật trạng thái từ sàn; thông báo đến trễ không kéo đơn lùi lại (QT-73). */
+  @DefTransaction()
   async status(user: UserDto, dto: StatusEventDto) {
     const o = await this.orders.findOne({
       where: { shopId: dto.shopId, platformOrderNo: dto.platformOrderNo, isDeleted: false },
@@ -340,6 +355,7 @@ export class MarketplaceService {
       ...(r.applied && r.status === 'delivered' ? { deliveredAt: at } : {}),
       updatedBy: user.id,
     });
+    if (r.applied) await this.wms.marketplaceChanged(o.id!);
     return {
       message: this.i18n.commonTranslate(r.applied ? 'update_success' : 'mp_status_ignored'),
       data: { status: r.status, applied: r.applied },
@@ -363,6 +379,16 @@ export class MarketplaceService {
       updatedBy: user.id,
     });
     return { message: this.i18n.commonTranslate('mp_return_received') };
+  }
+
+  /** Kho vận báo đã nhận hàng hoàn. Đã ghi nhận bằng tay thì chỉ cập nhật kết quả kiểm. */
+  async returnedByWms(user: UserDto, id: string, note: string) {
+    const condition = note.slice(0, 255);
+    const o = await this.orders.findOne({ where: { id, isDeleted: false } });
+    if (!o) return false;
+    if (o.status === 'returned') await this.orders.update(id, { returnCondition: condition });
+    else await this.receiveReturn(user, id, { condition });
+    return true;
   }
 
   async orderDetail(id: string) {

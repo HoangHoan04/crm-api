@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DefTransaction } from '~/common/core/decorator';
 import { BusinessException } from '~/common/systems/exceptions';
-import { UserDto } from '~/dto';
+import { PaginationDto, UserDto } from '~/dto';
 import {
   PaymentTermEntity,
   ProductEntity,
@@ -13,21 +13,77 @@ import { DiscountApprovalRuleRepo, PaymentTermRepo, ProductRepo } from '~/reposi
 import { ActionLogService } from '../../action-log/action-log.service';
 import { BaseCatalogService } from '../../catalog/base-catalog.service';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
-import { SaveApprovalRulesDto } from '../dto';
+import { WmsLinkService } from '../../wms/services/wms-link.service';
+import { CatalogFilterDto } from '../../catalog/dto';
+import { CreateProductDto, SaveApprovalRulesDto, UpdateProductDto } from '../dto';
 
 @Injectable()
 export class ProductService extends BaseCatalogService<ProductEntity> {
   protected readonly entityType = 'ProductEntity';
   protected readonly label = 'hàng hóa';
   protected readonly extraFields = ['uomCode', 'vatRate', 'standardCost', 'warrantyMonths'];
-  constructor(repo: ProductRepo, i18n: I18nCustomService, actionLog: ActionLogService) {
+  constructor(
+    repo: ProductRepo,
+    i18n: I18nCustomService,
+    actionLog: ActionLogService,
+    private readonly wms: WmsLinkService,
+  ) {
     super(repo, i18n, actionLog);
   }
+
+  private lock(): never {
+    throw new BusinessException(this.i18n.commonTranslate('product_managed_by_wms'));
+  }
+  private linked(p: ProductEntity) {
+    return this.wms.enabled && !!p.wmsItemId;
+  }
+
+  /** Nối Kho vận rồi thì hàng mới tạo ở Kho vận; CRM chỉ giữ thuế suất, giá vốn chuẩn, bảo hành. */
+  async create(dto: CreateProductDto, user: UserDto) {
+    if (this.wms.enabled) this.lock();
+    return super.create(dto, user);
+  }
+  async update(user: UserDto, id: string, dto: UpdateProductDto) {
+    const p = await this.getOrFail(id);
+    if (
+      this.linked(p) &&
+      (['code', 'name', 'uomCode'] as const).some(f => dto[f] !== undefined && dto[f] !== p[f])
+    )
+      this.lock();
+    return super.update(user, id, dto);
+  }
+  async setActive(user: UserDto, id: string, isActive: boolean) {
+    if (this.linked(await this.getOrFail(id))) this.lock();
+    return super.setActive(user, id, isActive);
+  }
+  async softDelete(user: UserDto, id: string) {
+    if (this.linked(await this.getOrFail(id))) this.lock();
+    return super.softDelete(user, id);
+  }
+
+  private async withStock(rows: any[]) {
+    const stock = await this.wms.available(rows.map(r => r.id));
+    for (const r of rows) {
+      r.available = stock.get(r.id) ?? null;
+      r.managedByWms = this.linked(r);
+    }
+    return rows;
+  }
+  async pagination(body: PaginationDto<CatalogFilterDto>) {
+    const r = await super.pagination(body);
+    return { ...r, data: await this.withStock(r.data), wmsEnabled: this.wms.enabled };
+  }
+  async stock(id: string) {
+    await this.getOrFail(id);
+    return { data: { enabled: this.wms.enabled, warehouses: await this.wms.stockOf(id) } };
+  }
+
   async selectBox() {
     const rows: any[] = await this.repo.find({
       where: { isDeleted: false, isActive: true },
       order: { name: 'ASC' },
     });
+    await this.withStock(rows);
     return rows.map(r => ({ ...r, label: `${r.code} - ${r.name}`, value: r.id }));
   }
   protected async assertDeletable(id: string) {
