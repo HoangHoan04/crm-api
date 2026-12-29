@@ -1,5 +1,5 @@
 {
-  "name": "crm-api",
+  "name": "thoho-crm-api",
   "version": "0.1.0",
   "description": "CRM API (NestJS + TypeORM + PostgreSQL) — tiềm năng, cơ hội, báo giá, đơn hàng, chăm sóc khách hàng",
   "author": "",
