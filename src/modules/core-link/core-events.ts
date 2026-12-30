@@ -7,6 +7,7 @@ const EVENTS: Record<string, { name: string; category: string; priority?: string
   ticket: { name: 'Phiếu hỗ trợ', category: 'TASK' },
   sla: { name: 'Sắp hoặc đã quá hạn phục vụ', category: 'WARNING', priority: 'HIGH' },
   call: { name: 'Cuộc gọi', category: 'INFO' },
+  message: { name: 'Tin nhắn của khách', category: 'TASK' },
   system: { name: 'Thông báo hệ thống', category: 'SYSTEM' },
 };
 const DETAIL: Record<string, string> = {
@@ -15,6 +16,7 @@ const DETAIL: Record<string, string> = {
   quotation: '/sales/quotations/detail/',
   sales_order: '/sales/orders/detail/',
   ticket: '/support/tickets/detail/',
+  inbox: '/engagement/inbox?id=',
   customer: '/customers/list/detail/',
 };
 const LIST: Record<string, string> = {

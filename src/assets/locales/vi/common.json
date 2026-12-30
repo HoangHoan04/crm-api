@@ -403,5 +403,17 @@
   "promo_same_program": "Cùng chương trình với mã khác",
   "promo_better_applied": "Đang áp khuyến mại lợi hơn, không cộng thêm được",
   "promo_not_eligible": "Giỏ hàng chưa đủ điều kiện",
-  "promo_no_longer": "{name} đã hết lượt hoặc đã dừng, vui lòng tính lại"
+  "promo_no_longer": "{name} đã hết lượt hoặc đã dừng, vui lòng tính lại",
+  "inbox_channel_not_found": "Không tìm thấy kênh chat",
+  "inbox_conversation_not_found": "Không tìm thấy hội thoại",
+  "inbox_facebook_setup": "Máy chủ chưa có FB_APP_SECRET và khóa mã hóa, xem VIEC_CAN_LAM_TAY.md",
+  "inbox_zalo_setup": "Máy chủ chưa có ZALO_APP_ID, ZALO_APP_SECRET và khóa mã hóa, xem VIEC_CAN_LAM_TAY.md",
+  "inbox_connect_expired": "Yêu cầu kết nối đã hết hạn, vui lòng bấm kết nối lại",
+  "inbox_text_required": "Vui lòng nhập nội dung",
+  "inbox_channel_off": "Kênh này đã ngắt, không gửi tin được",
+  "inbox_window_closed": "Khách nhắn đã quá 7 ngày, Facebook không cho gửi tin nữa. Hãy liên hệ khách bằng kênh khác",
+  "inbox_sent": "Đã gửi tin",
+  "inbox_assign_out_of_scope": "Bạn chỉ giao được cho người trong nhóm mình",
+  "inbox_has_lead": "Hội thoại đã gắn với một tiềm năng",
+  "inbox_too_fast": "Bạn gửi quá nhanh, vui lòng chờ một phút"
 }

@@ -19,7 +19,7 @@ const BATCH = 100;
 const MAX_ATTEMPTS = 5;
 
 export interface Notice {
-  kind: 'task' | 'ticket' | 'sla' | 'approval' | 'order' | 'lead' | 'call' | 'system';
+  kind: 'task' | 'ticket' | 'sla' | 'approval' | 'order' | 'lead' | 'call' | 'message' | 'system';
   title: string;
   body?: string;
   refType?: string;

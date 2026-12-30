@@ -428,6 +428,11 @@ export class LeadService {
       updatedBy: user.id,
     };
     await this.repo.update(id, data);
+    // Hội thoại đang gắn với tiềm năng thì theo sang khách hàng.
+    await this.repo.query(
+      `UPDATE inbox_conversations SET "customerId" = $2 WHERE "leadId" = $1 AND "customerId" IS NULL`,
+      [id, customerId],
+    );
     await this.log(user, lead, 'UPDATE', 'Chuyển đổi tiềm năng', { status: lead.status }, data);
     return {
       message: this.i18n.commonTranslate('lead_convert_success'),

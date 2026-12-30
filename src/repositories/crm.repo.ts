@@ -84,6 +84,10 @@ import {
   PromotionCodeEntity,
   PromotionEntity,
   PromotionUseEntity,
+  InboxChannelEntity,
+  InboxConversationEntity,
+  InboxMessageEntity,
+  ChannelEventEntity,
   NotificationEntity,
   CallCenterSettingEntity,
   CallAgentEntity,
@@ -426,3 +430,15 @@ export class PromotionCodeRepo extends PrimaryRepo<PromotionCodeEntity> {}
 
 @CustomRepository(PromotionUseEntity)
 export class PromotionUseRepo extends PrimaryRepo<PromotionUseEntity> {}
+
+@CustomRepository(InboxChannelEntity)
+export class InboxChannelRepo extends PrimaryRepo<InboxChannelEntity> {}
+
+@CustomRepository(InboxConversationEntity)
+export class InboxConversationRepo extends PrimaryRepo<InboxConversationEntity> {}
+
+@CustomRepository(InboxMessageEntity)
+export class InboxMessageRepo extends PrimaryRepo<InboxMessageEntity> {}
+
+@CustomRepository(ChannelEventEntity)
+export class ChannelEventRepo extends PrimaryRepo<ChannelEventEntity> {}

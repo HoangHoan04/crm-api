@@ -116,9 +116,9 @@ const bootstrap = async () => {
   app.use(
     bodyParser.json({
       limit: '100mb',
-      // SePay và Kho vận ký trên thân gốc, phải giữ lại nguyên byte.
+      // SePay, Kho vận, Facebook, Zalo ký trên thân gốc, phải giữ lại nguyên byte.
       verify: (req: any, _res, buf) => {
-        if (/^\/api\/public\/(bank|integration)\//.test(req.url ?? '')) req.rawBody = buf;
+        if (/^\/api\/public\/(bank|integration|inbox)\//.test(req.url ?? '')) req.rawBody = buf;
       },
     }),
   );

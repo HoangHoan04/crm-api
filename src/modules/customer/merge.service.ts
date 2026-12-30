@@ -29,6 +29,7 @@ const PLAIN_REFS: [table: string, column: string][] = [
   ['distributor_profiles', 'parentDistributorId'],
   ['distributor_stock_moves', 'distributorId'],
   ['customers', 'parentCustomerId'],
+  ['inbox_conversations', 'customerId'],
   ['invoices', 'customerId'],
   ['leads', 'convertedCustomerId'],
   ['leads', 'matchedCustomerId'],

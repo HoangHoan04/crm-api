@@ -35,7 +35,7 @@ export class WebPushSubscriptionEntity extends PrimaryBaseEntity {
 @Index('ix_notifications_push', ['pushStatus'])
 export class NotificationEntity extends PrimaryBaseEntity {
   @ApiProperty() @Column({ type: 'uuid' }) userId: string;
-  @ApiProperty({ description: 'task | ticket | sla | approval | order | lead | call | system' })
+  @ApiProperty({ description: 'task | ticket | sla | approval | order | lead | call | message | system' })
   @Column({ type: 'varchar', length: 20 })
   kind: string;
   @ApiProperty() @Column({ type: 'varchar', length: 255 }) title: string;

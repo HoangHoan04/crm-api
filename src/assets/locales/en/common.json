@@ -403,5 +403,17 @@
   "promo_same_program": "Same promotion as another code",
   "promo_better_applied": "A better promotion is applied and cannot be combined",
   "promo_not_eligible": "The cart does not qualify yet",
-  "promo_no_longer": "{name} has no uses left or has stopped, please recalculate"
+  "promo_no_longer": "{name} has no uses left or has stopped, please recalculate",
+  "inbox_channel_not_found": "Chat channel not found",
+  "inbox_conversation_not_found": "Conversation not found",
+  "inbox_facebook_setup": "The server is missing FB_APP_SECRET or the encryption key, see VIEC_CAN_LAM_TAY.md",
+  "inbox_zalo_setup": "The server is missing ZALO_APP_ID, ZALO_APP_SECRET or the encryption key, see VIEC_CAN_LAM_TAY.md",
+  "inbox_connect_expired": "The connection request has expired, please connect again",
+  "inbox_text_required": "Please enter a message",
+  "inbox_channel_off": "This channel is disconnected, messages cannot be sent",
+  "inbox_window_closed": "The customer last wrote more than 7 days ago, so Facebook does not allow a reply. Please use another channel",
+  "inbox_sent": "Message sent",
+  "inbox_assign_out_of_scope": "You can only assign to people in your team",
+  "inbox_has_lead": "The conversation is already linked to a lead",
+  "inbox_too_fast": "You are sending too fast, please wait a minute"
 }

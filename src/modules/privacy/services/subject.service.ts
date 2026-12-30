@@ -170,6 +170,28 @@ export class SubjectService {
       `UPDATE automation_enrollments SET "displayName" = $3 WHERE "subjectType" = $1 AND "subjectId" = $2`,
       [s.type, s.id, ANONYMIZED],
     );
+    // Hội thoại Facebook, Zalo, chat website: xóa tên, mã người dùng và toàn bộ nội dung.
+    if (s.type !== 'contact') {
+      const convs: { id: string }[] = await q.query(
+        s.type === 'lead'
+          ? `SELECT id FROM inbox_conversations WHERE "leadId" = $1`
+          : `SELECT id FROM inbox_conversations WHERE "customerId" = $1 OR "leadId" IN (SELECT id FROM leads WHERE "convertedCustomerId" = $1)`,
+        [s.id],
+      );
+      if (convs.length) {
+        const ids = convs.map(c => c.id);
+        await q.query(
+          `UPDATE inbox_conversations SET "displayName" = $2, phone = NULL, "avatarUrl" = NULL, "lastMessageText" = NULL,
+              "externalUserId" = 'erased:' || id, status = 'closed', "unreadCount" = 0 WHERE id = ANY($1::uuid[])`,
+          [ids, ANONYMIZED],
+        );
+        await q.query(
+          `UPDATE inbox_messages SET text = '[đã xóa]', attachments = '[]' WHERE "conversationId" = ANY($1::uuid[])`,
+          [ids],
+        );
+        done.push(`${convs.length} conversations`);
+      }
+    }
     return done;
   }
 }
