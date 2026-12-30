@@ -177,6 +177,7 @@ export class ConnectShopDto {
 }
 export class UpdateConnectionDto {
   @ApiProperty() @IsBoolean() autoPull: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() autoPushStock?: boolean;
 }
 
 export class StockItemDto {
@@ -184,11 +185,12 @@ export class StockItemDto {
   @ApiProperty() @IsNumber() available: number;
 }
 export class StockPushDto {
-  @ApiProperty({ type: [StockItemDto] })
+  @ApiPropertyOptional({ type: [StockItemDto], description: 'Trống thì lấy tồn từ Kho vận' })
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => StockItemDto)
-  items: StockItemDto[];
+  items?: StockItemDto[];
 }
 
 export class IngestLineDto {

@@ -220,6 +220,10 @@ export class MarketplaceConnectionEntity extends PrimaryBaseEntity {
   @Column({ type: 'varchar', length: 20, default: 'connected' })
   status: string;
   @ApiProperty() @Column({ type: 'boolean', default: true }) autoPull: boolean;
+  @ApiProperty({ description: 'Tự đẩy tồn lấy từ Kho vận lên sàn' })
+  @Column({ type: 'boolean', default: false })
+  autoPushStock: boolean;
+  @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) lastStockPushAt?: Date;
   @ApiPropertyOptional({ description: 'Đã kéo đủ đơn thay đổi tới mốc này' })
   @Column({ type: 'timestamptz', nullable: true })
   pulledUntil?: Date;
@@ -282,6 +286,7 @@ export class MarketplaceOrderEntity extends PrimaryBaseEntity {
   @Column(money)
   saleAmount: number;
   @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) deliveredAt?: Date;
+  @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) wmsSentAt?: Date;
   @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) returnReceivedAt?: Date;
   @ApiPropertyOptional()
   @Column({ type: 'varchar', length: 255, nullable: true })

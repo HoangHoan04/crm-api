@@ -57,6 +57,8 @@ declare namespace NodeJS {
     FIREBASE_RESOURCE_PATH_FILE?: string;
     EXTERNAL_API_HOST?: string;
     EXTERNAL_API_PATH?: string;
+    WMS_API_URL?: string;
+    WMS_SECRET?: string;
     ZNS_SECRETKEY?: string;
     ZNS_APP_ID?: string;
     LIMIT_RQ_PER_SECOND_PER_IP?: string;

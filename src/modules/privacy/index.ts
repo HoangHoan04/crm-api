@@ -16,6 +16,7 @@ import {
   TicketRepo,
 } from '~/repositories';
 import { TypeOrmExModule } from '~/typeorm';
+import { WmsModule } from '../wms';
 import { ActionLogModule } from '../action-log';
 import { NumberSeriesModule } from '../number-series';
 import { SupportModule } from '../support';
@@ -57,6 +58,7 @@ import { SubjectService } from './services/subject.service';
       BusinessCalendarRepo,
     ]),
     ActionLogModule,
+    WmsModule,
     NumberSeriesModule,
     SupportModule,
   ],

@@ -46,6 +46,8 @@ import { CallCenterModule } from '../call-center';
 import { CALL_CONTROLLERS } from '../call-center/controllers/admin-call.controllers';
 import { WarrantyModule } from '../warranty';
 import { WARRANTY_CONTROLLERS } from '../warranty/controllers/admin-warranty.controllers';
+import { WmsSyncModule } from '../wms-sync';
+import { AdminWmsController } from '../wms-sync/wms.controllers';
 import { RoleModule } from '../role';
 import { SalesModule } from '../sales';
 import { SupportModule } from '../support';
@@ -73,6 +75,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     AdminSalesStageController,
     AdminCustomerController,
     ...LEAD_CONTROLLERS,
+    AdminWmsController,
     ...WARRANTY_CONTROLLERS,
     ...CALL_CONTROLLERS,
     ...AUTOMATION_CONTROLLERS,
@@ -113,6 +116,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     PerformanceModule,
     EngagementModule,
     ReportModule,
+    WmsSyncModule,
   ],
   exports: [],
 })

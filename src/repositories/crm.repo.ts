@@ -33,6 +33,8 @@ import {
   MarketplaceShopEntity,
   MarketplaceConnectionEntity,
   BankTransactionEntity,
+  InboxEventEntity,
+  OutboxEventEntity,
   MarketplaceItemMapEntity,
   MarketplaceOrderEntity,
   MarketplaceOrderLineEntity,
@@ -402,3 +404,9 @@ export class MarketplaceConnectionRepo extends PrimaryRepo<MarketplaceConnection
 
 @CustomRepository(BankTransactionEntity)
 export class BankTransactionRepo extends PrimaryRepo<BankTransactionEntity> {}
+
+@CustomRepository(OutboxEventEntity)
+export class OutboxEventRepo extends PrimaryRepo<OutboxEventEntity> {}
+
+@CustomRepository(InboxEventEntity)
+export class InboxEventRepo extends PrimaryRepo<InboxEventEntity> {}

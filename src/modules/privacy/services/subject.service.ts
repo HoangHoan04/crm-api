@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { WmsLinkService } from '../../wms/services/wms-link.service';
 import { normalizeEmail, normalizePhone } from '~/common/helpers/phone.helper';
 import { UserDto } from '~/dto';
 import { ContactRepo, CustomerRepo, LeadRepo } from '~/repositories';
@@ -26,6 +27,7 @@ export class SubjectService {
     private readonly contacts: ContactRepo,
     private readonly leads: LeadRepo,
     private readonly i18n: I18nCustomService,
+    private readonly wms: WmsLinkService,
   ) {}
 
   async find(type: string, id: string): Promise<SubjectInfo | null> {
@@ -121,6 +123,8 @@ export class SubjectService {
           address: null,
           taxCode: null,
         });
+        // Kho vận giữ bản sao tên, điện thoại, địa chỉ: phải xóa theo.
+        await this.wms.customerSaved([s.id]);
         done.push('customer');
       }
       const cs = await this.contacts.find({ where: { customerId: s.id, isDeleted: false } });

@@ -187,7 +187,7 @@ export class AdminMarketplaceShopController {
     @Body() dto: UpdateConnectionDto,
     @CurrentUser() user: UserDto,
   ) {
-    return this.sync.updateConnection(user, id, dto.autoPull);
+    return this.sync.updateConnection(user, id, dto);
   }
   @DefDelete(':id/connection') disconnect(@Param('id') id: string) {
     return this.sync.disconnect(id);

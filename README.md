@@ -37,10 +37,10 @@ Mã trong code và tài liệu (NV-xx, QT-xx) trỏ về đúng mục trong tài
 | Ngân hàng                         | SePay gửi về, hoặc nhập sao kê .xlsx, .csv                       | Chưa thử với tài khoản SePay thật                                   |
 | Phần mềm kế toán                  | Xuất bút toán ra Excel                                           | Tệp chung, chưa theo mẫu nhập của phần mềm nào                      |
 | Lưu tệp                           | Đĩa máy chủ, S3 hoặc MinIO                                       | Đã thử lưu và đọc lại với máy chủ giả lập                           |
+| Kho vận (WMS)                     | Hai chiều, có chữ ký; xem mục Nối Kho vận                        | Đã chạy thật giữa hai máy chủ, trên máy thử                         |
 
 ### Chưa có
 
-- Trừ tồn kho công ty và lấy tồn từ WMS: số tồn đẩy lên sàn đang nhập tay hoặc gửi qua API.
 - Phát hành hóa đơn điều chỉnh, thay thế: làm trên trang của nhà cung cấp rồi ghi số vào CRM.
 - Email, SMS, Zalo, tổng đài chỉ hoạt động khi đã cấu hình cổng gửi. Chưa cấu hình thì chỉ ghi nhật ký.
 
@@ -131,7 +131,7 @@ Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng ti�
 
 | Nhóm                 | Đường dẫn                             | Ghi chú                                                                                                     |
 | -------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Hàng hóa, điều khoản | `/products`, `/payment-terms`         | Danh mục; hàng hóa sau này đồng bộ từ Kho vận                                                               |
+| Hàng hóa, điều khoản | `/products`, `/payment-terms`         | Danh mục; nối Kho vận thì hàng hóa đồng bộ về                                                               |
 | Ma trận duyệt        | `GET/PUT /discount-approval-rules`    | Mặc định ≤5% tự quyết, ≤10% trưởng nhóm, ≤15% GĐ kinh doanh, còn lại và dưới giá sàn: giám đốc              |
 | Bảng giá             | `/price-lists`, `/price-lists/lookup` | Nháp → duyệt; ưu tiên giá riêng khách → loại khách → chung; bậc số lượng; giá sàn                           |
 | Hạn mức nợ           | `/customer-credits/:customerId`       | Kế toán công nợ/giám đốc đặt; người phụ trách khách không tự đặt                                            |
@@ -194,7 +194,28 @@ Gán vai trò cho nhân viên ở màn Nhân sự của thoho-crm-admin. Tài kh
 - Nhà phân phối: giao hàng từ đơn hàng công ty cho khách có hồ sơ nhà phân phối thì tự ghi nhập vào sổ tồn của họ; đơn bán ra không tạo doanh thu công ty; vượt tồn thì cảnh báo hoặc chặn theo cấu hình; điểm bán chỉ thuộc một nhà phân phối mỗi nhóm hàng tại một thời điểm, đơn ngoài địa bàn được đánh dấu.
 - Cổng nhà phân phối `/portal` (QT-83), thưởng `/distributor-bonuses`, tài khoản cổng `/distributor-accounts`.
 - Kết nối sàn: mã truy cập mã hóa AES-256-GCM; mốc kéo đơn chỉ tiến khi mọi đơn trong lượt đã ghi xong; mặt hàng không gửi số tồn thì giữ nguyên trên sàn.
-- Chưa làm: trừ tồn kho công ty (thuộc WMS).
+
+### Nối Kho vận
+
+Đặt `WMS_API_URL` và `WMS_SECRET` (cùng chuỗi với `Integration__Crm__Secret` bên Kho vận). Để trống thì CRM chạy riêng như trước.
+
+Lần nối đầu: ở Kho vận chọn kho xuất cho đơn CRM và bấm Đồng bộ lại toàn bộ; ở CRM mở trang Nối Kho vận, bấm Gửi toàn bộ khách. Hàng nhập tay trước đó được ghép theo mã hàng.
+
+| Chiều        | Nội dung                                                                                                        |
+| ------------ | --------------------------------------------------------------------------------------------------------------- |
+| CRM gửi      | Khách hàng, đơn đã xác nhận hoặc bị hủy, phiếu trả đã duyệt, bán và trả tại quầy, đơn sàn                       |
+| Kho vận gửi  | Danh mục hàng, tồn bán được theo kho, số giữ và số thiếu, phiếu xuất kèm giá vốn, kết quả nhận hàng trả         |
+| Quản trị     | `/wms/status`, `/wms/inbox`, `/wms/outbox` (xem, thử lại, bỏ qua), `/wms/sync-customers`, `/products/:id/stock` |
+| Cổng nhận về | `POST /api/public/integration/events`, kiểm chữ ký HMAC-SHA256, lệch giờ quá 5 phút thì từ chối                 |
+
+- Sự kiện ghi cùng giao dịch với nghiệp vụ rồi mới gửi, nên máy kia tắt cũng không mất; gửi trùng, trễ hoặc sai thứ tự vẫn ra đúng số.
+- Khi đã nối: mã, tên, đơn vị hàng do Kho vận giữ, CRM chỉ sửa thuế suất, giá vốn chuẩn, số tháng bảo hành; đơn đã chuyển sang Kho vận thì số giao do Kho vận báo, chỉ ghi tay được dòng dịch vụ.
+- Đơn chỉ có dịch vụ và đơn xác nhận trước lúc nối vẫn ghi nhận giao bằng tay.
+- Giao đủ hàng thì các dòng dịch vụ trong đơn coi như xong. Kho đảo phiếu xuất thì số giao trừ lại, đã có hóa đơn thì báo kế toán xử lý.
+- Lãi gộp lấy giá vốn thật của phiếu xuất, chưa có thì lấy giá vốn chuẩn.
+- Điều khoản trả ngay khi giao (`delivery_date`, 0 ngày) thì Kho vận thu hộ phần khách chưa trả. Tiền thu hộ về thì kế toán lập phiếu thu ở CRM như thường.
+- Tồn đẩy lên sàn lấy từ Kho vận; bật tự đẩy ở từng gian hàng, 10 phút kiểm tra một lần.
+- Quầy bán cần khai mã kho trùng với mã kho bên Kho vận; để trống thì dùng kho xuất mặc định.
 
 ### Tài chính
 

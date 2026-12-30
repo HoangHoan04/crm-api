@@ -374,5 +374,7 @@
   "bank_tx_bad_status": "Giao dịch này đã xử lý hoặc không phải tiền vào",
   "bank_tx_ignored": "Đã bỏ qua giao dịch",
   "bank_file_invalid": "Không đọc được sao kê: {reason}",
-  "bank_imported": "Đã nhập {created} giao dịch, bỏ qua {skipped} giao dịch đã có"
+  "bank_imported": "Đã nhập {created} giao dịch, bỏ qua {skipped} giao dịch đã có",
+  "product_managed_by_wms": "Hàng do Kho vận quản lý. Thêm hàng, đổi mã, tên, đơn vị hoặc ngừng dùng thì làm ở Kho vận.",
+  "delivery_by_wms": "Đơn đã chuyển sang Kho vận, số giao do Kho vận báo về. Chỉ ghi tay được dòng dịch vụ."
 }

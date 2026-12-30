@@ -13,7 +13,8 @@ import {
 import { stockToPush } from '../channel.rules';
 import { ConnectorError, CONNECTORS, ShopCredentials } from '../connectors';
 import { readState, signState } from '../connect-state';
-import { StockPushDto } from '../dto';
+import { wmsEnabled } from '../../wms/wms.rules';
+import { StockPushDto, UpdateConnectionDto } from '../dto';
 import { MarketplaceService } from './marketplace.service';
 
 const MIN = 60_000;
@@ -72,6 +73,9 @@ export class MarketplaceSyncService {
         status: c?.status ?? null,
         externalShopId: c?.externalShopId ?? null,
         autoPull: c?.autoPull ?? null,
+        autoPushStock: c?.autoPushStock ?? null,
+        lastStockPushAt: c?.lastStockPushAt ?? null,
+        wmsEnabled: wmsEnabled(),
         pulledUntil: c?.pulledUntil ?? null,
         lastPullAt: c?.lastPullAt ?? null,
         lastError: c?.lastError ?? null,
@@ -144,9 +148,13 @@ export class MarketplaceSyncService {
     else await this.connections.insert({ shopId: s.id, ...row, createdBy: userId });
   }
 
-  async updateConnection(user: UserDto, shopId: string, autoPull: boolean) {
+  async updateConnection(user: UserDto, shopId: string, dto: UpdateConnectionDto) {
     const c = await this.connected(shopId);
-    await this.connections.update(c.id, { autoPull, updatedBy: user.id });
+    await this.connections.update(c.id, {
+      autoPull: dto.autoPull,
+      autoPushStock: dto.autoPushStock ?? c.autoPushStock,
+      updatedBy: user.id,
+    });
     return { message: 'Đã lưu' };
   }
 
@@ -274,15 +282,35 @@ export class MarketplaceSyncService {
 
   // ---------- Đẩy tồn ----------
 
+  /** Tự đẩy lại khi Kho vận báo tồn của hàng đã ghép mã thay đổi, hoặc có mã mới ghép. */
+  @Cron('5-59/10 * * * *')
+  async pushAll() {
+    if (process.env.MARKETPLACE_SYNC_DISABLED === 'true' || !secretReady() || !wmsEnabled()) return;
+    const rows: { shopId: string }[] = await this.connections.query(
+      `SELECT c."shopId" FROM marketplace_connections c
+        WHERE c."autoPushStock" AND c.status = 'connected' AND c."isDeleted" = false AND EXISTS (
+          SELECT 1 FROM marketplace_item_maps m JOIN stock_availability s ON s."productId" = m."productId"
+           WHERE m."shopId" = c."shopId" AND m."isDeleted" = false
+             AND (c."lastStockPushAt" IS NULL OR GREATEST(s."updatedDate", m."updatedDate") > c."lastStockPushAt"))`,
+    );
+    for (const r of rows)
+      await this.sendStock(r.shopId, {}).catch(e =>
+        this.logger.warn(`Đẩy tồn gian hàng ${r.shopId}: ${e?.message}`),
+      );
+  }
+
   /** Chỉ đẩy những mặt hàng có số tồn gửi lên; mặt hàng không nhắc tới thì giữ nguyên trên sàn. */
   async sendStock(shopId: string, dto: StockPushDto) {
+    const started = new Date();
     const s = await this.shop(shopId);
     const c = await this.connected(shopId);
-    const avail = new Map(dto.items.map(i => [i.productId, i.available]));
-    const maps = (await this.maps.find({ where: { shopId, isDeleted: false } })).filter(m =>
-      avail.has(m.productId),
+    const all = await this.maps.find({ where: { shopId, isDeleted: false } });
+    const avail = await this.marketplace.stockFor(
+      dto,
+      all.map(m => m.productId),
     );
-    if (!maps.length) throw new BusinessException('Chưa nhập tồn cho mặt hàng nào đã ghép mã');
+    const maps = all.filter(m => avail.has(m.productId));
+    if (!maps.length) throw new BusinessException('Chưa có số tồn cho mặt hàng nào đã ghép mã');
     const items = maps.map(m => ({
       platformSku: m.platformSku,
       platformItemId: m.platformItemId ?? undefined,
@@ -299,6 +327,7 @@ export class MarketplaceSyncService {
         CONNECTORS[s.platform].pushStock(cred, items, s.warehouseCode?.trim() || undefined),
       ),
     );
+    if (!dto.items?.length) await this.connections.update(c.id, { lastStockPushAt: started });
     const failed = res.filter(r => !r.ok).length;
     const qty = new Map(items.map(i => [i.platformSku, i.quantity]));
     return {

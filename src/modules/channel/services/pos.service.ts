@@ -22,6 +22,7 @@ import { CustomerService } from '../../customer/customer.service';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
 import { NumberSeriesService } from '../../number-series/number-series.service';
 import { PriceListService } from '../../sales/services/price-list.service';
+import { WmsLinkService } from '../../wms/services/wms-link.service';
 import {
   allocateRefund,
   expectedByMethod,
@@ -96,6 +97,7 @@ export class PosService {
     private readonly numberSeries: NumberSeriesService,
     private readonly actionLog: ActionLogService,
     private readonly i18n: I18nCustomService,
+    private readonly wms: WmsLinkService,
   ) {}
 
   private err(key: string, args?: Record<string, any>): never {
@@ -562,6 +564,7 @@ export class PosService {
             `Hóa đơn ${code}`,
           )
         : 0;
+    await this.wms.posSold(id);
     if (discountAmount - redeemValue > 0)
       await this.log(
         user,
@@ -662,6 +665,7 @@ export class PosService {
       rid,
       `Trả hàng ${code}`,
     );
+    await this.wms.posReturned(rid, dto.reason);
     await this.log(user, rid, 'PosSaleEntity', `Trả hàng ${code} theo ${orig.code}: ${dto.reason}`);
     return {
       message: this.i18n.commonTranslate('pos_return_done'),
@@ -713,6 +717,7 @@ export class PosService {
         `Hủy phiếu trả ${sale.code}`,
       );
     }
+    await this.wms.posCancelled(id, reason);
     await this.log(user, id, 'PosSaleEntity', `Hủy hóa đơn ${sale.code}: ${reason}`);
     return { message: this.i18n.commonTranslate('update_success') };
   }

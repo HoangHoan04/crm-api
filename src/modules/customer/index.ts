@@ -4,6 +4,7 @@ import { ContactRepo, CustomerMergeRequestRepo, CustomerRepo } from '~/repositor
 import { TypeOrmExModule } from '~/typeorm';
 import { ActionLogModule } from '../action-log';
 import { NumberSeriesModule } from '../number-series';
+import { WmsModule } from '../wms';
 import { CustomerService } from './customer.service';
 import { CustomerMergeService } from './merge.service';
 
@@ -14,6 +15,7 @@ import { CustomerMergeService } from './merge.service';
     TypeOrmExModule.forCustomRepository([CustomerRepo, ContactRepo, CustomerMergeRequestRepo]),
     ActionLogModule,
     NumberSeriesModule,
+    WmsModule,
   ],
   exports: [CustomerService, CustomerMergeService],
 })

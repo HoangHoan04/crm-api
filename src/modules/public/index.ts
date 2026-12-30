@@ -5,12 +5,21 @@ import { ChannelModule } from '../channel';
 import { FinanceModule } from '../finance';
 import { LeadModule } from '../lead';
 import { PrivacyModule } from '../privacy';
+import { WmsSyncModule } from '../wms-sync';
+import { WmsPublicController } from '../wms-sync/wms.controllers';
 import { PublicController } from './public.controller';
 
 @ChildModule({
   prefix: 'public',
-  controllers: [PublicController],
-  imports: [LeadModule, PrivacyModule, CallCenterModule, ChannelModule, FinanceModule],
+  controllers: [PublicController, WmsPublicController],
+  imports: [
+    LeadModule,
+    PrivacyModule,
+    CallCenterModule,
+    ChannelModule,
+    FinanceModule,
+    WmsSyncModule,
+  ],
 })
 export class PublicModule implements NestModule {
   configure(_consumer: MiddlewareConsumer) {}

@@ -3,6 +3,7 @@ export const COST_FIELDS = new Set([
   'standardCost',
   'unitCost',
   'unitCostTotal',
+  'issuedCost',
   'marginPercent',
   'grossProfit',
   'grossMargin',

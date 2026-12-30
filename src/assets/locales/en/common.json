@@ -374,5 +374,7 @@
   "bank_tx_bad_status": "This transaction is already handled or is not incoming money",
   "bank_tx_ignored": "Transaction ignored",
   "bank_file_invalid": "Cannot read the statement: {reason}",
-  "bank_imported": "Imported {created} transactions, skipped {skipped} existing ones"
+  "bank_imported": "Imported {created} transactions, skipped {skipped} existing ones",
+  "product_managed_by_wms": "This product is managed in Warehouse. Create it, change its code, name or unit, or stop using it there.",
+  "delivery_by_wms": "This order was sent to Warehouse, which reports the delivered quantity. Only service lines can be entered by hand."
 }
