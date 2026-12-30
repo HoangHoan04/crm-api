@@ -8,12 +8,22 @@ export const AUTH_SELF_API_PATHS = [
   '/api/admin/notifications',
 ];
 
+/** Cổng khách hàng: khách thường và nhà phân phối đều dùng (K-14). */
+export const CUSTOMER_PORTAL_API_PATH = '/api/admin/customer-portal';
+
+export const isDistributorPortalPath = (requestPath: string) =>
+  matchApiPath(normalizeRequestPath(requestPath), PORTAL_API_PATH);
+
 /** Tài khoản nhà phân phối chỉ được vào cổng và phần tự phục vụ, kể cả khi bị gán nhầm vai trò (QT-83). */
 export const PORTAL_API_PATH = '/api/admin/portal';
 
 export function canPortalUserAccess(requestPath: string): boolean {
   const normalized = normalizeRequestPath(requestPath);
-  return isAuthSelfPath(normalized) || matchApiPath(normalized, PORTAL_API_PATH);
+  return (
+    isAuthSelfPath(normalized) ||
+    matchApiPath(normalized, PORTAL_API_PATH) ||
+    matchApiPath(normalized, CUSTOMER_PORTAL_API_PATH)
+  );
 }
 
 export function parsePathList(value?: string | null): string[] {

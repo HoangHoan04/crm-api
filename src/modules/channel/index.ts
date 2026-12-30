@@ -37,6 +37,7 @@ import { DistributorBonusService } from './services/distributor-bonus.service';
 import { MarketplaceService } from './services/marketplace.service';
 import { MarketplaceSyncService } from './services/marketplace-sync.service';
 import { PortalService } from './services/portal.service';
+import { PromotionModule } from '../promotion';
 import { PosProfileService, PosService } from './services/pos.service';
 
 const services = [
@@ -53,6 +54,7 @@ const services = [
 @ChildModule({
   providers: services,
   imports: [
+    PromotionModule,
     TypeOrmExModule.forCustomRepository([
       PosProfileRepo,
       PosShiftRepo,

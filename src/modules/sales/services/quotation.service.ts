@@ -1,3 +1,4 @@
+import { vnDate } from '~/common/helpers/vn-date';
 import { applyScope, inScope, scopeOf } from '~/common/helpers/scope.helper';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { In, LessThan } from 'typeorm';
@@ -28,7 +29,7 @@ import {
 import { PriceListService } from './price-list.service';
 import { SalesLogService } from './sales-log.service';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => vnDate();
 const DOC = 'quotation';
 /** Trạng thái còn hiệu lực — chặn đóng thua cơ hội (QT-24). */
 export const LIVE_QUOTATION_STATUSES = ['draft', 'pending', 'approved', 'sent'];
@@ -92,6 +93,10 @@ export class QuotationService {
       if (!c) this.err('contact_not_of_customer');
     }
     return { customerId, ownerEmployeeId: ownerEmployeeId || customer.ownerEmployeeId };
+  }
+
+  isPastDue(q: QuotationEntity) {
+    return q.validUntil < today();
   }
 
   /** Tính lại toàn bộ tiền từ dòng nhập + bảng giá (QT-28) + ma trận duyệt (QT-29). */

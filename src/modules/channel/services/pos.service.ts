@@ -22,6 +22,7 @@ import { CustomerService } from '../../customer/customer.service';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
 import { NumberSeriesService } from '../../number-series/number-series.service';
 import { PriceListService } from '../../sales/services/price-list.service';
+import { PromotionService } from '../../promotion/promotion.service';
 import { WmsLinkService } from '../../wms/services/wms-link.service';
 import {
   allocateRefund,
@@ -98,6 +99,7 @@ export class PosService {
     private readonly actionLog: ActionLogService,
     private readonly i18n: I18nCustomService,
     private readonly wms: WmsLinkService,
+    private readonly promotions: PromotionService,
   ) {}
 
   private err(key: string, args?: Record<string, any>): never {
@@ -357,6 +359,8 @@ export class PosService {
       customerId?: string;
       customerPhone?: string;
       redeemPoints?: number;
+      couponCodes?: string[];
+      usePromotions?: boolean;
     },
   ) {
     if (
@@ -398,6 +402,26 @@ export class PosService {
         ...c,
       };
     });
+    // K-04: khuyến mại tính trên tiền sau giảm giá tay, trước đổi điểm.
+    const promo =
+      dto.usePromotions || dto.couponCodes?.length
+        ? await this.promotions.evaluate({
+            channel: 'pos',
+            customerId,
+            anonymous: customerId === profile.walkInCustomerId,
+            codes: dto.couponCodes,
+            lines: lines.map(l => ({ productId: l.productId, qty: l.qty, amount: l.net })),
+          })
+        : null;
+    promo?.lineDiscounts.forEach((d, i) => {
+      if (!(d > 0)) return;
+      const l = lines[i];
+      const discountAmount = r2((l.discountAmount ?? 0) + d);
+      Object.assign(l, {
+        discountAmount,
+        ...posLine({ qty: l.qty, unitPrice: l.unitPrice, discountAmount, vatRate: l.vatRate }),
+      });
+    });
     // Đổi điểm là giảm giá (QT-52): chia vào các dòng theo tỷ lệ tiền hàng, giảm cả thuế.
     let redeemValue = 0;
     let redeemPoints = 0;
@@ -409,7 +433,12 @@ export class PosService {
       redeemPoints = r.points;
       let left = redeemValue;
       lines.forEach((l, i) => {
-        const extra = i === lines.length - 1 ? left : Math.round((redeemValue * l.net) / sumNet);
+        const extra =
+          i === lines.length - 1
+            ? left
+            : sumNet > 0
+              ? Math.round((redeemValue * l.net) / sumNet)
+              : 0;
         left -= extra;
         const c = posLine({
           qty: l.qty,
@@ -433,6 +462,10 @@ export class PosService {
       grandTotal,
       redeemValue,
       redeemPoints,
+      promotions: promo?.applied ?? [],
+      promotionAmount: promo?.total ?? 0,
+      promotionHints: promo?.hints ?? [],
+      rejectedCodes: promo?.rejected ?? [],
     };
   }
 
@@ -469,6 +502,8 @@ export class PosService {
       customerId?: string;
       customerPhone?: string;
       redeemPoints?: number;
+      couponCodes?: string[];
+      usePromotions?: boolean;
     },
   ) {
     const s = await this.myOpenShift(user);
@@ -512,7 +547,12 @@ export class PosService {
       grandTotal,
       redeemValue,
       redeemPoints,
+      promotions,
+      promotionAmount,
+      rejectedCodes,
     } = await this.price(user, profile, dto);
+    if (rejectedCodes.length)
+      throw new BusinessException(rejectedCodes.map(x => `${x.code}: ${x.reason}`).join('; '));
     const pay = settlePayments(grandTotal, dto.payments);
     if (!pay.ok)
       this.err(pay.reason === 'underpaid' ? 'pos_underpaid' : 'pos_noncash_over', {
@@ -530,6 +570,8 @@ export class PosService {
       saleType: 'sale',
       subtotal,
       discountAmount,
+      promotions,
+      promotionAmount,
       vatAmount,
       grandTotal,
       payments: dto.payments,
@@ -552,6 +594,12 @@ export class PosService {
         lineTotal: l.lineTotal,
         createdBy: user.id,
       } as any);
+    if (promotions.length)
+      await this.promotions.commit(
+        { type: 'pos_sale', id, code, customerId, netAmount: r2(subtotal - discountAmount) },
+        promotions,
+        user.id,
+      );
     if (redeemPoints > 0)
       await this.loyalty.redeem(customerId, redeemPoints, 'pos_sale', id, `Hóa đơn ${code}`);
     const earned =
@@ -565,13 +613,9 @@ export class PosService {
           )
         : 0;
     await this.wms.posSold(id);
-    if (discountAmount - redeemValue > 0)
-      await this.log(
-        user,
-        id,
-        'PosSaleEntity',
-        `Giảm giá tay ${discountAmount - redeemValue} trên ${code}`,
-      );
+    const manual = r2(discountAmount - redeemValue - promotionAmount);
+    if (manual > 0)
+      await this.log(user, id, 'PosSaleEntity', `Giảm giá tay ${manual} trên ${code}`);
     return {
       message: this.i18n.commonTranslate('pos_sale_done'),
       data: { id, code, grandTotal, change: pay.change, pointsEarned: earned, redeemValue },
@@ -664,6 +708,7 @@ export class PosService {
       'pos_return',
       rid,
       `Trả hàng ${code}`,
+      { refType: 'pos_sale', refId: orig.id! },
     );
     await this.wms.posReturned(rid, dto.reason);
     await this.log(user, rid, 'PosSaleEntity', `Trả hàng ${code} theo ${orig.code}: ${dto.reason}`);
@@ -699,6 +744,7 @@ export class PosService {
         `Hủy hóa đơn ${sale.code}`,
       );
       await this.loyalty.unearn('pos_sale', id, `Hủy hóa đơn ${sale.code}`);
+      await this.promotions.release('pos_sale', id);
     } else {
       // Hủy phiếu trả: hàng coi như chưa trả, điểm đã trừ được hoàn lại.
       const ls = await this.saleLines.find({ where: { saleId: id, isDeleted: false } });

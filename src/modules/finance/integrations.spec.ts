@@ -8,7 +8,7 @@ import {
   parseWhen,
   suggestMatches,
 } from './bank.rules';
-import { splitInvoiceNo, viettelPayload } from './einvoice.provider';
+import { adjustmentStatement, splitInvoiceNo, viettelPayload } from './einvoice.provider';
 import { verifySepay } from './sepay';
 
 describe('Đọc sao kê', () => {
@@ -188,5 +188,54 @@ describe('Bút toán', () => {
       amount: 5,
     });
     expect(paymentJournal({ kind: 'receipt', method: 'offset', amount: 5 })).toEqual([]);
+  });
+});
+
+describe('Hóa đơn điều chỉnh gửi Viettel', () => {
+  const original = {
+    reference: 'o',
+    invoiceNo: '15',
+    invoiceSymbol: '1C26TAA',
+    invoiceDate: '2026-12-01',
+  };
+  const req = (type: any, k = 1): any => ({
+    reference: 'r',
+    code: 'HDG1',
+    buyer: { company: false, code: 'K', name: 'A' },
+    paymentMethod: 'TM/CK',
+    lines: [
+      { name: 'X', qty: k, unitPrice: 100, netAmount: 100 * k, taxRate: 10, taxAmount: 10 * k },
+    ],
+    subtotal: 100 * k,
+    taxAmount: 10 * k,
+    total: 110 * k,
+    adjustment: {
+      type,
+      reason: 'Sai giá',
+      statement: adjustmentStatement(type, original),
+      original,
+    },
+  });
+  it('câu ghi trên hóa đơn', () => {
+    expect(adjustmentStatement('decrease', original)).toBe(
+      'Điều chỉnh cho hóa đơn Mẫu số 1 ký hiệu C26TAA số 15 ngày 01 tháng 12 năm 2026',
+    );
+    expect(adjustmentStatement('replace', original)).toMatch(/^Thay thế cho hóa đơn/);
+  });
+  it('điều chỉnh giảm mang số âm, thay thế là loại 3', () => {
+    const d: any = viettelPayload(req('decrease', -1), '1/001', '1C26TAA', 0, 1);
+    expect(d.generalInvoiceInfo).toMatchObject({
+      adjustmentType: '5',
+      adjustmentInvoiceType: '1',
+      originalInvoiceId: '1C26TAA15',
+    });
+    expect(d.itemInfo[0]).toMatchObject({
+      quantity: -1,
+      itemTotalAmountWithoutTax: -100,
+      isIncreaseItem: false,
+    });
+    const r: any = viettelPayload(req('replace'), '1/001', '1C26TAA', 0, 1);
+    expect(r.generalInvoiceInfo.adjustmentType).toBe('3');
+    expect(r.itemInfo[0].isIncreaseItem).toBeUndefined();
   });
 });

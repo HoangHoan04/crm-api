@@ -1,3 +1,4 @@
+import { COUNTED_INVOICE } from '~/modules/finance/finance.rules';
 import { Injectable } from '@nestjs/common';
 import { DefTransaction } from '~/common/core/decorator';
 import { scopeOf } from '~/common/helpers/scope.helper';
@@ -26,7 +27,7 @@ export async function actualsByEmployee(
   else if (metric === 'revenue')
     sql = `SELECT o."ownerEmployeeId" AS e, SUM(CASE WHEN i.kind = 'invoice' THEN i.subtotal ELSE -i.subtotal END) AS v
              FROM invoices i JOIN sales_orders o ON o.id = i."salesOrderId"
-            WHERE i."isDeleted" = false AND i.status <> 'cancelled' AND i."deliveryDate" BETWEEN $1 AND $2 GROUP BY 1`;
+            WHERE i."isDeleted" = false AND ${COUNTED_INVOICE} AND i."deliveryDate" BETWEEN $1 AND $2 GROUP BY 1`;
   else
     sql = `SELECT o."ownerEmployeeId" AS e, SUM(a.amount * i.subtotal / NULLIF(i.total, 0)) AS v
              FROM payment_allocations a JOIN invoices i ON i.id = a."invoiceId" JOIN sales_orders o ON o.id = i."salesOrderId"

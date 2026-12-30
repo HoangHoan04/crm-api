@@ -7,12 +7,16 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
 } from 'class-validator';
 
 export const CUSTOMER_TYPES = ['company', 'individual'];
 export const CHANNEL_ROLES = ['direct', 'distributor', 'outlet', 'marketplace_buyer'];
 export const BUYING_ROLES = ['user', 'influencer', 'decision_maker', 'payer', 'other'];
+
+/** Giờ phút, hoặc trống để xóa. */
+const HM = /^(([01]\d|2[0-3]):[0-5]\d)?$/;
 
 export class CreateCustomerDto {
   @ApiPropertyOptional({ description: 'Bỏ trống để hệ thống tự đánh số' })
@@ -43,6 +47,8 @@ export class CreateCustomerDto {
   @ApiPropertyOptional() @IsOptional() @IsEmail() email?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) industry?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) address?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(HM) openFrom?: string | null;
+  @ApiPropertyOptional() @IsOptional() @Matches(HM) openTo?: string | null;
 }
 
 export class UpdateCustomerDto {
@@ -64,6 +70,8 @@ export class UpdateCustomerDto {
   @ApiPropertyOptional() @IsOptional() @IsEmail() email?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) industry?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) address?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(HM) openFrom?: string | null;
+  @ApiPropertyOptional() @IsOptional() @Matches(HM) openTo?: string | null;
 }
 
 export class ChangeOwnerDto {

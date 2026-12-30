@@ -1,4 +1,6 @@
 import {
+  adjustmentError,
+  splitReturn,
   agingBucket,
   allocate,
   billableLines,
@@ -100,5 +102,44 @@ describe('gắn tiền vào hóa đơn (QT-39)', () => {
     expect(outstandingOf(i)).toBe(50_108_400);
     expect(invoiceStatus(i)).toBe('partially_paid');
     expect(invoiceStatus({ ...i, paidAmount: 253_545_600 })).toBe('paid');
+  });
+});
+
+describe('Hóa đơn điều chỉnh, thay thế, trả hàng nhiều hóa đơn', () => {
+  const o = { kind: 'invoice', status: 'issued', adjustmentType: null };
+  it('chọn cách xử lý', () => {
+    expect(adjustmentError(o, 'replace', [])).toBeNull();
+    expect(adjustmentError({ ...o, status: 'requested' }, 'replace', [])).toBe(
+      'invoice_original_not_issued',
+    );
+    expect(adjustmentError(o, 'replace', [{ adjustmentType: 'decrease', status: 'issued' }])).toBe(
+      'invoice_adjusted_no_replace',
+    );
+    expect(
+      adjustmentError(o, 'replace', [{ adjustmentType: 'decrease', status: 'cancelled' }]),
+    ).toBeNull();
+    expect(adjustmentError(o, 'decrease', [{ adjustmentType: null, status: 'requested' }])).toBe(
+      'invoice_adjust_pending',
+    );
+    expect(adjustmentError({ ...o, adjustmentType: 'replace' }, 'decrease', [])).toBe(
+      'invoice_replaced_no_adjust',
+    );
+    expect(adjustmentError({ ...o, adjustmentType: 'increase' }, 'decrease', [])).toBe(
+      'invoice_adjust_original_only',
+    );
+  });
+  it('trả hàng giao hai đợt thì chia theo hai hóa đơn, tổng không lệch', () => {
+    const l = { salesOrderLineId: 'a', qty: 3, netAmount: 100, taxAmount: 10 };
+    const m = splitReturn(
+      [l],
+      [
+        { salesOrderLineId: 'a', invoiceId: 'i2', left: 1 },
+        { salesOrderLineId: 'a', invoiceId: 'i1', left: 5 },
+      ],
+    )!;
+    expect([...m.keys()]).toEqual(['i2', 'i1']);
+    expect(m.get('i2')![0]).toMatchObject({ qty: 1, netAmount: 33.33, taxAmount: 3.33 });
+    expect(m.get('i1')![0]).toMatchObject({ qty: 2, netAmount: 66.67, taxAmount: 6.67 });
+    expect(splitReturn([l], [{ salesOrderLineId: 'a', invoiceId: 'i1', left: 2 }])).toBeNull();
   });
 });

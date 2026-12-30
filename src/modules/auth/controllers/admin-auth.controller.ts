@@ -37,7 +37,7 @@ export class AdminAuthController {
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @DefPost('get-info-user')
   async getInfoUser(@CurrentUser() user: UserDto, @Req() req: any) {
-    return await this.service.getInfoUser(user);
+    return await this.service.getInfoUser(user, req.headers['tokenid']);
   }
 
   @UseGuards(JwtAuthGuard, PermissionGuard)

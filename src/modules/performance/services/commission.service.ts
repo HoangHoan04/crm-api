@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { buildXlsx } from '~/common/helpers/xlsx.helper';
 import { DefTransaction } from '~/common/core/decorator';
+import { inScope } from '~/common/helpers/scope.helper';
 import { getRoleCodes } from '~/common/helpers/role.helper';
 import { scopeOf } from '~/common/helpers/scope.helper';
 import { BusinessException } from '~/common/systems/exceptions';
@@ -13,6 +14,7 @@ import {
   OrderCommissionSplitRepo,
 } from '~/repositories';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
+import { hrmConfig, sendCommissions } from '../hrm-link';
 import { SavePolicyDto, SaveSplitsDto } from '../dto';
 import { commissionLines, periodRange, preTaxOf, validateSplits } from '../performance.rules';
 
@@ -104,7 +106,13 @@ export class CommissionService {
       } as any);
   }
 
-  async getSplits(orderId: string) {
+  async getSplits(user: UserDto, orderId: string) {
+    const [o] = await this.splits.query(
+      `SELECT "ownerEmployeeId" FROM sales_orders WHERE id = $1 AND "isDeleted" = false`,
+      [orderId],
+    );
+    if (!o || !(await inScope(this.splits.manager, user, o.ownerEmployeeId)))
+      this.err('order_not_found');
     return {
       data: await this.splits.find({
         where: { salesOrderId: orderId, isDeleted: false },
@@ -225,6 +233,7 @@ export class CommissionService {
       data: {
         ...p,
         preview: p.status === 'open',
+        hrmReady: !!hrmConfig(),
         lines,
         byEmployee: await this.summarize(lines),
         total: lines.reduce((s, l) => s + l.amount, 0),
@@ -331,6 +340,51 @@ export class CommissionService {
       rows.map(r => ({ ...r, period, amount: Math.round(Number(r.amount)) })),
     );
     return { data: { filename: `hoa-hong-${period}.xlsx`, encoding: 'base64', content } };
+  }
+
+  /** H-09: chuyển hoa hồng đã duyệt sang bảng lương HRM; gửi lại thì HRM thay số cũ của kỳ. */
+  async sendToHrm(user: UserDto, period: string) {
+    const roles = await getRoleCodes(this.entries.manager, user.id);
+    if (!user.isAdmin && !APPROVERS.some(r => roles.has(r)) && !roles.has('KE_TOAN_CONG_NO'))
+      this.err('commission_manager_only');
+    const cfg = hrmConfig();
+    if (!cfg) this.err('hrm_not_configured');
+    const p = await this.getPeriod(period);
+    if (p.status !== 'approved' && p.status !== 'exported') this.err('commission_not_approved');
+    const rows: any[] = await this.entries.query(
+      `SELECT emp.code, emp.email, u."coreUserId", e.base, e.amount
+         FROM (SELECT "employeeId", SUM("baseAmount") AS base, SUM(amount) AS amount FROM commission_entries
+                WHERE "periodId" = $1 AND "isDeleted" = false GROUP BY "employeeId") e
+         JOIN employees emp ON emp.id = e."employeeId"
+         LEFT JOIN LATERAL (SELECT "coreUserId" FROM users WHERE "employeeId" = emp.id AND "isDeleted" = false
+                             AND "coreUserId" IS NOT NULL LIMIT 1) u ON true
+        ORDER BY emp.code`,
+      [p.id],
+    );
+    if (!rows.length) this.err('commission_empty');
+    let data: Awaited<ReturnType<typeof sendCommissions>>;
+    try {
+      data = await sendCommissions(
+        cfg,
+        period,
+        rows.map(r => ({
+          coreUserId: r.coreUserId ?? undefined,
+          employeeCode: r.code,
+          email: r.email || undefined,
+          reference: period,
+          baseAmount: Math.round(Number(r.base)),
+          amount: Math.round(Number(r.amount)),
+        })),
+      );
+    } catch (e: any) {
+      this.err('hrm_send_failed', { reason: e.message });
+    }
+    await this.periods.update(p.id, {
+      status: 'exported',
+      hrmSentAt: new Date(),
+      updatedBy: user.id,
+    });
+    return { message: this.i18n.commonTranslate('hrm_sent'), data };
   }
 
   async listPeriods() {

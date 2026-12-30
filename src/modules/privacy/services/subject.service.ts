@@ -95,6 +95,16 @@ export class SubjectService {
     return this.leads.findOne({ where: { id } });
   }
 
+  /** Ẩn danh và xóa nội dung tin đã gửi cho người đó. */
+  async erase(user: UserDto, s: SubjectInfo): Promise<string[]> {
+    const done = await this.anonymize(user, s);
+    await this.leads.manager.query(
+      `UPDATE message_logs SET address = NULL, body = '[đã xóa]' WHERE "subjectType" = $1 AND "subjectId" = $2`,
+      [s.type, s.id],
+    );
+    return done;
+  }
+
   /**
    * Ẩn danh dữ liệu cá nhân. Không xóa dòng vì còn chứng từ bán hàng liên quan;
    * chỉ thay tên, bỏ số điện thoại, email, địa chỉ. Khách doanh nghiệp không phải dữ liệu cá nhân:
@@ -106,6 +116,7 @@ export class SubjectService {
     if (s.type === 'lead') {
       await this.leads.update(s.id, {
         ...wipe,
+        customData: null,
         fullName: ANONYMIZED,
         companyName: null,
         taxCode: null,
@@ -119,6 +130,7 @@ export class SubjectService {
       if (s.customerType === 'individual') {
         await this.customers.update(s.id, {
           ...wipe,
+          customData: null,
           name: ANONYMIZED,
           address: null,
           taxCode: null,
@@ -135,6 +147,7 @@ export class SubjectService {
       for (const l of ls)
         await this.leads.update(l.id, {
           ...wipe,
+          customData: null,
           fullName: ANONYMIZED,
           companyName: null,
           need: null,
@@ -149,6 +162,11 @@ export class SubjectService {
       [s.type, s.id, ANONYMIZED],
     );
     await q.query(
+      `UPDATE call_scores x SET transcript = NULL, summary = NULL, criteria = NULL, advice = NULL FROM calls c
+        WHERE c.id = x."callId" AND c."subjectType" = $1 AND c."subjectId" = $2`,
+      [s.type, s.id],
+    );
+    await q.query(
       `UPDATE call_list_items SET "displayName" = $3, phone = '***', status = 'blocked', "blockReason" = 'revoked'
         WHERE "subjectType" = $1 AND "subjectId" = $2`,
       [s.type, s.id, ANONYMIZED],
@@ -157,6 +175,48 @@ export class SubjectService {
       `UPDATE automation_enrollments SET "displayName" = $3 WHERE "subjectType" = $1 AND "subjectId" = $2`,
       [s.type, s.id, ANONYMIZED],
     );
+    if (s.type === 'customer') {
+      // Tài khoản cổng của khách: khóa và đăng xuất mọi thiết bị.
+      await q.query(`UPDATE users SET "isActive" = false WHERE "customerId" = $1`, [s.id]);
+      await q.query(
+        `UPDATE user_tokens SET "isDeleted" = true, "deletedAt" = now()
+          WHERE "isDeleted" = false AND "userId" IN (SELECT id FROM users WHERE "customerId" = $1)`,
+        [s.id],
+      );
+      await q.query(`UPDATE nps_invites SET comment = NULL WHERE "customerId" = $1`, [s.id]);
+      await q.query(
+        `UPDATE quotation_links SET "decidedName" = $2, "decidedFrom" = NULL
+          WHERE "decidedAt" IS NOT NULL AND "quotationId" IN (SELECT id FROM quotations WHERE "customerId" = $1)`,
+        [s.id, ANONYMIZED],
+      );
+      await q.query(
+        `UPDATE quotation_comments SET "authorName" = $2, text = '[đã xóa]'
+          WHERE side = 'customer' AND "quotationId" IN (SELECT id FROM quotations WHERE "customerId" = $1)`,
+        [s.id, ANONYMIZED],
+      );
+    }
+    // Hội thoại Facebook, Zalo, chat website: xóa tên, mã người dùng và toàn bộ nội dung.
+    if (s.type !== 'contact') {
+      const convs: { id: string }[] = await q.query(
+        s.type === 'lead'
+          ? `SELECT id FROM inbox_conversations WHERE "leadId" = $1`
+          : `SELECT id FROM inbox_conversations WHERE "customerId" = $1 OR "leadId" IN (SELECT id FROM leads WHERE "convertedCustomerId" = $1)`,
+        [s.id],
+      );
+      if (convs.length) {
+        const ids = convs.map(c => c.id);
+        await q.query(
+          `UPDATE inbox_conversations SET "displayName" = $2, phone = NULL, "avatarUrl" = NULL, "lastMessageText" = NULL,
+              "externalUserId" = 'erased:' || id, status = 'closed', "unreadCount" = 0 WHERE id = ANY($1::uuid[])`,
+          [ids, ANONYMIZED],
+        );
+        await q.query(
+          `UPDATE inbox_messages SET text = '[đã xóa]', attachments = '[]' WHERE "conversationId" = ANY($1::uuid[])`,
+          [ids],
+        );
+        done.push(`${convs.length} conversations`);
+      }
+    }
     return done;
   }
 }

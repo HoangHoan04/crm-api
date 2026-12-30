@@ -11,15 +11,19 @@ import {
   PriceListItemRepo,
   PriceListRepo,
   ProductRepo,
+  QuotationCommentRepo,
   QuotationLineRepo,
+  QuotationLinkRepo,
   QuotationRepo,
   SalesOrderLineRepo,
   SalesOrderRepo,
 } from '~/repositories';
 import { TypeOrmExModule } from '~/typeorm';
+import { AppSettingModule } from '../app-setting';
 import { ActionLogModule } from '../action-log';
 import { NotificationModule } from '../notification';
 import { NumberSeriesModule } from '../number-series';
+import { PromotionModule } from '../promotion';
 import { WmsModule } from '../wms';
 import { CustomerCreditService } from './services/customer-credit.service';
 import { PriceListService } from './services/price-list.service';
@@ -29,6 +33,7 @@ import {
   PaymentTermService,
   ProductService,
 } from './services/sales-catalog.services';
+import { QuoteLinkService } from './services/quote-link.service';
 import { SalesLogService } from './services/sales-log.service';
 import { SalesOrderService } from './services/sales-order.service';
 
@@ -40,6 +45,7 @@ const services = [
   PriceListService,
   CustomerCreditService,
   QuotationService,
+  QuoteLinkService,
   SalesOrderService,
 ];
 
@@ -59,14 +65,18 @@ const services = [
       CustomerCreditRepo,
       QuotationRepo,
       QuotationLineRepo,
+      QuotationLinkRepo,
+      QuotationCommentRepo,
       SalesOrderRepo,
       SalesOrderLineRepo,
       ApprovalLogRepo,
     ]),
     ActionLogModule,
+    AppSettingModule,
     NumberSeriesModule,
     NotificationModule,
     WmsModule,
+    PromotionModule,
   ],
   exports: services,
 })

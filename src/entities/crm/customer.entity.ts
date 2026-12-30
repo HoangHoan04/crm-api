@@ -16,12 +16,22 @@ import { CustomerGroupEntity, LeadSourceEntity, TerritoryEntity } from './catalo
 })
 @Index('ix_customers_phone_normalized', ['phoneNormalized'])
 export class CustomerEntity extends PrimaryBaseEntity {
+  @ApiPropertyOptional({ description: 'Giá trị các trường tùy chỉnh khai ở Core' })
+  @Column({ type: 'jsonb', nullable: true })
+  customData?: Record<string, any> | null;
+
   @ApiPropertyOptional({ description: 'Vĩ độ điểm bán (đi tuyến)' })
   @Column({ type: 'numeric', precision: 10, scale: 7, nullable: true })
   latitude?: number;
   @ApiPropertyOptional()
   @Column({ type: 'numeric', precision: 10, scale: 7, nullable: true })
   longitude?: number;
+  @ApiPropertyOptional({ description: 'Giờ mở cửa, để xếp tuyến ghé (K-17)' })
+  @Column({ type: 'varchar', length: 5, nullable: true })
+  openFrom?: string | null;
+  @ApiPropertyOptional({ description: 'Giờ đóng cửa' })
+  @Column({ type: 'varchar', length: 5, nullable: true })
+  openTo?: string | null;
 
   @ApiProperty({ description: 'Mã khách hàng' })
   @Column({ type: 'varchar', length: 50 })
@@ -56,6 +66,12 @@ export class CustomerEntity extends PrimaryBaseEntity {
   channelRole: string;
 
   @ApiPropertyOptional() @Column({ type: 'varchar', length: 50, nullable: true }) rank?: string;
+  @ApiPropertyOptional({ description: 'Hạng thành viên theo doanh số (K-09)' })
+  @Column({ type: 'uuid', nullable: true })
+  tierId?: string | null;
+  @ApiPropertyOptional({ description: 'Giữ hạng ít nhất đến hết ngày này' })
+  @Column({ type: 'date', nullable: true })
+  tierHoldUntil?: string | null;
   @ApiPropertyOptional() @Column({ type: 'varchar', length: 20, nullable: true }) phone?: string;
 
   @ApiPropertyOptional({ description: 'Số điện thoại đã chuẩn hóa để kiểm tra trùng' })

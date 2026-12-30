@@ -1,5 +1,12 @@
 import { call, chunk, env, hmac, idOf, missing, NEED_ID, num, pushEach, r2 } from './shared';
-import { ConnectorError, MarketplaceConnector, PulledOrder, ShopCredentials } from './types';
+import { shopeeSettlementLine, vnDay, vnStart } from './settlement';
+import {
+  ConnectorError,
+  MarketplaceConnector,
+  PulledOrder,
+  PulledSettlement,
+  ShopCredentials,
+} from './types';
 
 const DAY = 86_400;
 const STATUS: Record<string, string> = {
@@ -156,6 +163,54 @@ export class ShopeeConnector implements MarketplaceConnector {
         response_optional_fields: 'buyer_username,item_list',
       });
       out.push(...(r?.order_list ?? []).map(mapShopeeOrder));
+    }
+    return out;
+  }
+
+  /** Shopee trả tiền từng đơn, nên gom các đơn được trả trong một ngày thành một kỳ. Hôm nay chưa hết nên chưa lấy. */
+  async fetchSettlements(c: ShopCredentials, from: Date, known: Set<string>) {
+    const out: PulledSettlement[] = [];
+    const today = vnDay(new Date());
+    for (let day = vnDay(from); day < today;) {
+      const start = vnStart(day);
+      const next = new Date(start.getTime() + DAY * 1000);
+      const settlementNo = `SPE ${day}`;
+      if (!known.has(settlementNo)) {
+        const paid = new Map<string, number>();
+        for (let page = 1; ; page++) {
+          const { response: r } = await this.request('GET', '/api/v2/payment/get_escrow_list', c, {
+            release_time_from: start.getTime() / 1000,
+            release_time_to: next.getTime() / 1000 - 1,
+            page_size: 100,
+            page_no: page,
+          });
+          for (const e of r?.escrow_list ?? []) paid.set(String(e.order_sn), num(e.payout_amount));
+          if (!r?.more) break;
+        }
+        const lines: PulledSettlement['lines'] = [];
+        for (const part of chunk([...paid.keys()], 20)) {
+          const { response: r } = await this.request(
+            'POST',
+            '/api/v2/payment/get_escrow_detail_batch',
+            c,
+            {},
+            { order_sn_list: part },
+          );
+          for (const x of r ?? []) {
+            const sn = String(x.escrow_detail?.order_sn);
+            if (paid.has(sn) && x.escrow_detail.order_income)
+              lines.push(shopeeSettlementLine(sn, x.escrow_detail.order_income, paid.get(sn)));
+          }
+        }
+        // Thiếu chi tiết một đơn mà vẫn ghi kỳ thì đơn đó mất luôn, vì kỳ đã ghi không đọc lại.
+        if (lines.length < paid.size)
+          throw new ConnectorError(
+            `Shopee: thiếu chi tiết ${paid.size - lines.length} đơn trả tiền ngày ${day}`,
+          );
+        if (lines.length)
+          out.push({ settlementNo, periodFrom: day, periodTo: day, paidAt: day, lines });
+      }
+      day = vnDay(next);
     }
     return out;
   }

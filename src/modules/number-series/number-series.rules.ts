@@ -22,6 +22,7 @@ export const DOC_PREFIX = {
   callList: 'DSG',
   automation: 'KB',
   warrantyClaim: 'BH',
+  recurringOrder: 'DK',
 } as const;
 
 export type DocType = keyof typeof DOC_PREFIX;

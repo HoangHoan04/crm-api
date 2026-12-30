@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ChildModule } from '~/common/core/decorator';
 import {
+  AppSettingRepo,
   BankTransactionRepo,
   CollectionNoteRepo,
   ContractRepo,
@@ -25,6 +26,7 @@ import { BankService } from './services/bank.service';
 import { ContractService } from './services/contract.service';
 import { EInvoiceService } from './services/einvoice.service';
 import { InvoiceService } from './services/invoice.service';
+import { PaymentQrService } from './services/payment-qr.service';
 import { PaymentService } from './services/payment.service';
 import { SalesReturnService } from './services/sales-return.service';
 
@@ -32,6 +34,7 @@ const services = [
   ContractService,
   InvoiceService,
   PaymentService,
+  PaymentQrService,
   SalesReturnService,
   EInvoiceService,
   BankService,
@@ -43,6 +46,7 @@ const services = [
   providers: services,
   imports: [
     TypeOrmExModule.forCustomRepository([
+      AppSettingRepo,
       ContractRepo,
       BankTransactionRepo,
       InvoiceRepo,

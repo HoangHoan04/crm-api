@@ -1,3 +1,5 @@
+export * from './core-decision.entity';
+export * from './core-ticket.entity';
 export * from './employee.entity';
 export * from './role.entity';
 export * from './user-roles.entity';

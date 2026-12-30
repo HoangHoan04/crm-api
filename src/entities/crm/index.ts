@@ -22,3 +22,8 @@ export * from './automation.entity';
 export * from './lead-intake.entity';
 export * from './warranty.entity';
 export * from './wms.entity';
+export * from './promotion.entity';
+export * from './inbox.entity';
+export * from './care.entity';
+export * from './calendar.entity';
+export * from './recurring.entity';

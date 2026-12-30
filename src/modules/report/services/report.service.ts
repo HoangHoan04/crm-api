@@ -1,3 +1,4 @@
+import { COUNTED_INVOICE } from '~/modules/finance/finance.rules';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { EntityManager } from 'typeorm';
@@ -54,7 +55,7 @@ export class ReportService {
          JOIN sales_orders o ON o.id = i."salesOrderId"
          LEFT JOIN sales_order_lines ol ON ol.id = il."salesOrderLineId"
          LEFT JOIN products p ON p.id = il."productId"
-        WHERE i."isDeleted" = false AND i.status <> 'cancelled' AND i."deliveryDate" BETWEEN $1 AND $2${b.sql}`,
+        WHERE i."isDeleted" = false AND ${COUNTED_INVOICE} AND i."deliveryDate" BETWEEN $1 AND $2${b.sql}`,
       b.params,
     );
     const [pos] = await this.m.query(
@@ -128,7 +129,7 @@ export class ReportService {
        b AS (SELECT "ownerEmployeeId" AS id, SUM("netAmount") AS v, COUNT(*) AS c FROM sales_orders WHERE "isDeleted" = false AND "confirmedAt" IS NOT NULL AND status <> 'cancelled'
                AND ("confirmedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN $1 AND $2 GROUP BY 1),
        r AS (SELECT o."ownerEmployeeId" AS id, SUM(CASE WHEN i.kind = 'invoice' THEN i.subtotal ELSE -i.subtotal END) AS v FROM invoices i JOIN sales_orders o ON o.id = i."salesOrderId"
-               WHERE i."isDeleted" = false AND i.status <> 'cancelled' AND i."deliveryDate" BETWEEN $1 AND $2 GROUP BY 1),
+               WHERE i."isDeleted" = false AND ${COUNTED_INVOICE} AND i."deliveryDate" BETWEEN $1 AND $2 GROUP BY 1),
        c AS (SELECT o."ownerEmployeeId" AS id, SUM(a.amount * i.subtotal / NULLIF(i.total,0)) AS v FROM payment_allocations a JOIN invoices i ON i.id = a."invoiceId" JOIN sales_orders o ON o.id = i."salesOrderId"
                WHERE a."isDeleted" = false AND a."allocatedDate" BETWEEN $1 AND $2 GROUP BY 1),
        w AS (SELECT "ownerEmployeeId" AS id, COUNT(*) FILTER (WHERE status = 'won') AS won, COUNT(*) FILTER (WHERE status = 'lost') AS lost,
@@ -332,7 +333,7 @@ export class ReportService {
               (SELECT COUNT(*) FROM opportunities o WHERE o."campaignId" = c.id AND o."isDeleted" = false)::int AS opportunities,
               (SELECT COUNT(*) FROM opportunities o WHERE o."campaignId" = c.id AND o.status = 'won' AND o."isDeleted" = false)::int AS won,
               (SELECT COALESCE(SUM(CASE WHEN i.kind = 'invoice' THEN i.subtotal ELSE -i.subtotal END),0) FROM invoices i JOIN sales_orders so ON so.id = i."salesOrderId"
-                 WHERE so."campaignId" = c.id AND i.status <> 'cancelled' AND i."isDeleted" = false) AS revenue,
+                 WHERE so."campaignId" = c.id AND ${COUNTED_INVOICE} AND i."isDeleted" = false) AS revenue,
               (SELECT COUNT(*) FROM campaign_members m WHERE m."campaignId" = c.id AND m.status = 'sent' AND m."isDeleted" = false)::int AS sent
          FROM campaigns c
         WHERE c."isDeleted" = false AND (c."startDate" IS NULL OR c."startDate" <= $2) AND (c."endDate" IS NULL OR c."endDate" >= $1)

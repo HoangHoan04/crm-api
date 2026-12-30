@@ -1,7 +1,10 @@
+import { vnDate } from '~/common/helpers/vn-date';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { LessThanOrEqual } from 'typeorm';
 import { DefTransaction } from '~/common/core/decorator';
 import { CRM_ROLES, getRoleCodes } from '~/common/helpers';
+import { customerInScope } from '~/common/helpers/scope.helper';
+import { COUNTED_INVOICE } from '~/modules/finance/finance.rules';
 import { BusinessException } from '~/common/systems/exceptions';
 import { UserDto } from '~/dto';
 import { CustomerCreditEntity, CustomerEntity, SalesOrderEntity } from '~/entities';
@@ -14,7 +17,7 @@ import { SalesLogService } from './sales-log.service';
 /** Trạng thái đơn còn tính vào dư nợ dự kiến (chưa xuất hóa đơn đủ). */
 export const EXPOSURE_STATUSES = ['confirmed', 'in_progress', 'on_hold', 'completed'];
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => vnDate();
 
 @Injectable()
 export class CustomerCreditService {
@@ -56,7 +59,7 @@ export class CustomerCreditService {
             FROM sales_orders o JOIN sales_order_lines l ON l."salesOrderId" = o.id AND l."isDeleted" = false
            WHERE o."customerId" = $1 AND o."isDeleted" = false AND (o.status = ANY($2) OR o.status = 'closed') ${exclude}) AS unbilled,
          (SELECT COALESCE(SUM(i.total - i."paidAmount" - i."creditedAmount"), 0) FROM invoices i
-           WHERE i."customerId" = $1 AND i.kind = 'invoice' AND i.status IN ('requested','issued','partially_paid') AND i."isDeleted" = false) AS invoiced,
+           WHERE i."customerId" = $1 AND i.kind = 'invoice' AND i.status IN ('requested','issued','partially_paid') AND ${COUNTED_INVOICE} AND i."isDeleted" = false) AS invoiced,
          (SELECT COALESCE(SUM(p."unallocatedAmount"), 0) FROM payments p
            WHERE p."customerId" = $1 AND p.status = 'posted' AND p."isDeleted" = false) AS prepaid`,
       params,
@@ -64,7 +67,9 @@ export class CustomerCreditService {
     return round2(Number(r.unbilled) + Number(r.invoiced) - Number(r.prepaid));
   }
 
-  async summary(customerId: string) {
+  async summary(customerId: string, user?: UserDto) {
+    if (user && !(await customerInScope(this.repo.manager, user, customerId)))
+      throw new NotFoundException(this.i18n.commonTranslate('customer_not_found'));
     const [credit, exposure] = await Promise.all([
       this.current(customerId),
       this.openExposure(customerId),

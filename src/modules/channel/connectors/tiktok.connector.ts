@@ -1,5 +1,12 @@
 import { call, env, hmac, idOf, missing, NEED_ID, num, pushEach, r2 } from './shared';
-import { ConnectorError, MarketplaceConnector, PulledOrder, ShopCredentials } from './types';
+import { mergeLines, tiktokSettlementLine, vnDay } from './settlement';
+import {
+  ConnectorError,
+  MarketplaceConnector,
+  PulledOrder,
+  PulledSettlement,
+  ShopCredentials,
+} from './types';
 
 const STATUS: Record<string, string> = {
   UNPAID: 'unpaid',
@@ -176,6 +183,55 @@ export class TiktokConnector implements MarketplaceConnector {
       token = d?.next_page_token || '';
     } while (token);
     return [...out.values()];
+  }
+
+  /** Mỗi bản kê của TikTok Shop là một kỳ; chỉ lấy bản đã trả tiền. */
+  async fetchSettlements(c: ShopCredentials, from: Date, known: Set<string>) {
+    const page = async (path: string, params: Record<string, unknown>, key: string) => {
+      const rows: any[] = [];
+      let token = '';
+      do {
+        const d = await this.request('GET', path, c.accessToken, {
+          shop_cipher: c.shopCipher,
+          page_size: 100,
+          ...params,
+          ...(token ? { page_token: token } : {}),
+        });
+        rows.push(...(d?.[key] ?? []));
+        token = d?.next_page_token || '';
+      } while (token);
+      return rows;
+    };
+    const statements = await page(
+      '/finance/202309/statements',
+      {
+        statement_time_ge: Math.floor(from.getTime() / 1000),
+        statement_time_lt: Math.floor(Date.now() / 1000),
+        payment_status: 'PAID',
+        sort_field: 'statement_time',
+        sort_order: 'ASC',
+      },
+      'statements',
+    );
+    const out: PulledSettlement[] = [];
+    for (const s of statements) {
+      const settlementNo = `TTS ${s.id}`;
+      if (known.has(settlementNo)) continue;
+      const rows = await page(
+        `/finance/202501/statements/${encodeURIComponent(s.id)}/statement_transactions`,
+        { sort_field: 'order_create_time', sort_order: 'ASC' },
+        'transactions',
+      );
+      if (!rows.length) continue;
+      const day = vnDay(new Date(num(s.statement_time) * 1000));
+      out.push({
+        settlementNo,
+        periodFrom: day,
+        periodTo: day,
+        lines: mergeLines(rows.map(tiktokSettlementLine)),
+      });
+    }
+    return out;
   }
 
   pushStock(

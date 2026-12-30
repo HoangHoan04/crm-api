@@ -75,6 +75,7 @@ export interface EInvoiceResult {
 @Index('ux_invoices_code', ['code'], { unique: true, where: '"isDeleted" = false' })
 @Index('ix_invoices_customer_due', ['customerId', 'status', 'dueDate'])
 @Check(`"kind" IN ('invoice','credit_note')`)
+@Check(`"adjustmentType" IS NULL OR "originalInvoiceId" IS NOT NULL`)
 export class InvoiceEntity extends PrimaryBaseEntity {
   @ApiProperty() @Column({ type: 'varchar', length: 50 }) code: string;
   @ApiProperty({ enum: ['invoice', 'credit_note'] })
@@ -92,6 +93,18 @@ export class InvoiceEntity extends PrimaryBaseEntity {
   @Column({ type: 'uuid', nullable: true })
   originalInvoiceId?: string;
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) salesReturnId?: string;
+  @ApiPropertyOptional({
+    enum: ['increase', 'decrease', 'info', 'replace'],
+    description: 'Kế toán lập để xử lý sai sót; trống là hóa đơn thường hoặc trả hàng',
+  })
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  adjustmentType?: string | null;
+  @ApiPropertyOptional({ description: 'Nội dung điều chỉnh, thay thế ghi trên hóa đơn' })
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  adjustmentReason?: string | null;
+  @ApiPropertyOptional({ description: 'Hóa đơn thay thế cho hóa đơn này' })
+  @Column({ type: 'uuid', nullable: true })
+  replacedById?: string | null;
   @ApiProperty({ description: 'Ngày giao làm căn cứ lập hóa đơn (Điều 9 NĐ 254/2026)' })
   @Column({ type: 'date' })
   deliveryDate: string;

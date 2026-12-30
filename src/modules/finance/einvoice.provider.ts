@@ -28,6 +28,28 @@ export interface EInvoiceRequest {
   subtotal: number;
   taxAmount: number;
   total: number;
+  /** Chỉ có ở hóa đơn điều chỉnh, thay thế. Số lượng và tiền điều chỉnh giảm là số âm. */
+  adjustment?: EInvoiceAdjustment;
+}
+
+export interface EInvoiceAdjustment {
+  type: 'increase' | 'decrease' | 'info' | 'replace';
+  reason: string;
+  /** Câu bắt buộc ghi trên hóa đơn, ví dụ "Điều chỉnh cho hóa đơn Mẫu số… ký hiệu… số… ngày…". */
+  statement: string;
+  original: { reference: string; invoiceNo: string; invoiceSymbol?: string; invoiceDate: string };
+}
+
+/** Hóa đơn điều chỉnh, thay thế phải ghi rõ xử lý cho hóa đơn nào (Nghị định 254/2026). */
+export function adjustmentStatement(
+  type: string,
+  o: { invoiceNo: string; invoiceSymbol?: string; invoiceDate: string },
+) {
+  const [y, m, d] = o.invoiceDate.slice(0, 10).split('-');
+  // Ký hiệu đầy đủ như 1C26TAA: chữ số đầu là mẫu số.
+  const f = o.invoiceSymbol?.match(/^(\d)([A-Z].*)$/);
+  const where = f ? `Mẫu số ${f[1]} ký hiệu ${f[2]}` : `ký hiệu ${o.invoiceSymbol ?? ''}`;
+  return `${type === 'replace' ? 'Thay thế' : 'Điều chỉnh'} cho hóa đơn ${where} số ${o.invoiceNo} ngày ${d} tháng ${m} năm ${y}`;
 }
 
 /** Nhà cung cấp trả lời rõ là không phát hành: sửa rồi gửi lại được. */
@@ -71,7 +93,13 @@ export function splitInvoiceNo(full: string, series: string) {
 }
 
 /** Nội dung gửi Viettel S-Invoice. Thuế suất 0 gửi theo EINVOICE_ZERO_VAT_CODE: 0, -2 (không chịu thuế) hoặc -1 (không kê khai). */
-export function viettelPayload(r: EInvoiceRequest, template: string, series: string, zeroVat = 0) {
+export function viettelPayload(
+  r: EInvoiceRequest,
+  template: string,
+  series: string,
+  zeroVat = 0,
+  now = Date.now(),
+) {
   const rate = (x: number) => (Number(x) === 0 ? zeroVat : Number(x));
   const tax = new Map<number, { taxableAmount: number; taxAmount: number }>();
   for (const l of r.lines) {
@@ -87,7 +115,20 @@ export function viettelPayload(r: EInvoiceRequest, template: string, series: str
       invoiceSeries: series,
       currencyCode: 'VND',
       exchangeRate: 1,
-      adjustmentType: '1',
+      adjustmentType: !r.adjustment ? '1' : r.adjustment.type === 'replace' ? '3' : '5',
+      ...(r.adjustment && {
+        ...(r.adjustment.type !== 'replace' && {
+          adjustmentInvoiceType: r.adjustment.type === 'info' ? '2' : '1',
+        }),
+        originalInvoiceId: `${r.adjustment.original.invoiceSymbol ?? ''}${r.adjustment.original.invoiceNo}`,
+        originalInvoiceIssueDate: Date.parse(
+          `${r.adjustment.original.invoiceDate.slice(0, 10)}T00:00:00+07:00`,
+        ),
+        originalTemplateCode: template,
+        additionalReferenceDesc: r.adjustment.reason.slice(0, 225),
+        additionalReferenceDate: now,
+        invoiceNote: r.adjustment.statement,
+      }),
       paymentStatus: true,
       cusGetInvoiceRight: true,
       transactionUuid: r.reference,
@@ -113,6 +154,10 @@ export function viettelPayload(r: EInvoiceRequest, template: string, series: str
       itemTotalAmountWithoutTax: l.netAmount,
       taxPercentage: rate(l.taxRate),
       taxAmount: l.taxAmount,
+      ...(r.adjustment &&
+        ['increase', 'decrease'].includes(r.adjustment.type) && {
+          isIncreaseItem: r.adjustment.type === 'increase',
+        }),
     })),
     summarizeInfo: {
       sumOfTotalLineAmountWithoutTax: r.subtotal,

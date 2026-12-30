@@ -24,11 +24,13 @@ import {
   RunRfmDto,
   SaveActivityDto,
   SaveProgramDto,
+  PlanRouteDto,
   SaveRouteDto,
   VisitFilterDto,
 } from '../dto';
 import { ActivityService } from '../services/activity.service';
 import { FileService } from '../services/file.service';
+import { AdminCustomerTierController, AdminMembershipController } from './admin-tier.controller';
 import { LoyaltyService } from '../services/loyalty.service';
 import { RfmService } from '../services/rfm.service';
 import { RouteService } from '../services/route.service';
@@ -89,6 +91,9 @@ export class AdminRouteController {
   @DefGet('') list(@CurrentUser() user: UserDto) {
     return this.service.list(user);
   }
+  @DefPost('plan', { summary: 'Gợi ý thứ tự ghé' }) plan(@Body() dto: PlanRouteDto) {
+    return this.service.plan(dto);
+  }
   @DefGet('my-day', { summary: 'Điểm cần ghé hôm nay' }) myDay(
     @CurrentUser() user: UserDto,
     @Query('date') date?: string,
@@ -140,8 +145,8 @@ export class AdminVisitController {
   ) {
     return this.service.visitPagination(user, body);
   }
-  @DefGet(':id') findOne(@Param('id') id: string) {
-    return this.service.visitDetail(id);
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.visitDetail(user, id);
   }
 }
 
@@ -224,4 +229,6 @@ export const ENGAGEMENT_CONTROLLERS = [
   AdminFileController,
   AdminRfmController,
   AdminLoyaltyController,
+  AdminMembershipController,
+  AdminCustomerTierController,
 ];

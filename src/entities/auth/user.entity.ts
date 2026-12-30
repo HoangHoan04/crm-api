@@ -79,6 +79,14 @@ export class UserEntity extends PrimaryBaseEntity {
   @Column({ type: 'varchar', length: 255, nullable: true })
   deviceModel?: string;
 
+  @ApiProperty({ description: 'Tài khoản tương ứng ở Core Platform' })
+  @Column({ type: 'varchar', length: 100, nullable: true, unique: true })
+  coreUserId?: string | null;
+
+  @ApiProperty({ description: 'Bị khóa theo lệnh của Core; chỉ Core mở lại' })
+  @Column({ type: 'boolean', default: false })
+  coreLocked: boolean;
+
   @Column({ type: 'boolean', default: false })
   mustChangePassword: boolean;
 

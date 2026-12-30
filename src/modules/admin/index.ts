@@ -9,6 +9,8 @@ import { REPORT_CONTROLLERS } from '../report/controllers/admin-report.controlle
 import { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ChildModule } from '~/common/core/decorator';
 import { PermissionModule } from '~/common/guards';
+import { CoreExtModule } from '../core-ext';
+import { CORE_EXT_CONTROLLERS } from '../core-ext/core-ext.controllers';
 import { ActionLogModule } from '../action-log';
 import { AdminActionLogController } from '../action-log/action-log.controller';
 import { AppSettingModule } from '../app-setting';
@@ -39,6 +41,7 @@ import { LEAD_CONTROLLERS } from '../lead/controllers/admin-lead.controller';
 import { OpportunityModule } from '../opportunity';
 import { AdminOpportunityController } from '../opportunity/controllers/admin-opportunity.controller';
 import { NotificationModule } from '../notification';
+import { AdminCompanyProfileController } from '../app-setting/controllers/admin-company-profile.controller';
 import { AdminNotificationController } from '../notification/controllers/admin-notification.controller';
 import { AutomationModule } from '../automation';
 import { AUTOMATION_CONTROLLERS } from '../automation/controllers/admin-automation.controllers';
@@ -49,6 +52,26 @@ import { WARRANTY_CONTROLLERS } from '../warranty/controllers/admin-warranty.con
 import { WmsSyncModule } from '../wms-sync';
 import { AdminWmsController } from '../wms-sync/wms.controllers';
 import { RoleModule } from '../role';
+import { AssistantModule } from '../assistant';
+import { CustomerPortalModule } from '../customer-portal';
+import { CUSTOMER_PORTAL_CONTROLLERS } from '../customer-portal/customer-portal.controllers';
+import { ASSISTANT_CONTROLLERS } from '../assistant/assistant.controllers';
+import { RecurringModule } from '../recurring';
+import {
+  AdminForecastController,
+  AdminForecastSettingController,
+  AdminRecurringOrderController,
+} from '../recurring/recurring.controllers';
+import { CalendarModule } from '../calendar';
+import { AdminCalendarController } from '../calendar/calendar.controller';
+import { KnowledgeModule } from '../knowledge';
+import { AdminCannedAnswerController, AdminKnowledgeController } from '../knowledge/kb.controllers';
+import { SurveyModule } from '../survey';
+import { AdminNpsController } from '../survey/nps.controllers';
+import { InboxModule } from '../inbox';
+import { AdminChatChannelController, AdminInboxController } from '../inbox/admin-inbox.controller';
+import { PromotionModule } from '../promotion';
+import { AdminPromotionController } from '../promotion/admin-promotion.controller';
 import { SalesModule } from '../sales';
 import { SupportModule } from '../support';
 import { PrivacyModule } from '../privacy';
@@ -68,6 +91,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     CacheController,
     AdminRoleController,
     AdminAppSettingController,
+    AdminCompanyProfileController,
     AdminLeadSourceController,
     AdminReasonCodeController,
     AdminCustomerGroupController,
@@ -82,6 +106,16 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     AdminNotificationController,
     AdminCustomerMergeController,
     AdminOpportunityController,
+    AdminPromotionController,
+    AdminInboxController,
+    AdminKnowledgeController,
+    AdminCannedAnswerController,
+    AdminNpsController,
+    AdminRecurringOrderController,
+    AdminForecastController,
+    AdminForecastSettingController,
+    AdminCalendarController,
+    AdminChatChannelController,
     ...SALES_CONTROLLERS,
     ...SUPPORT_CONTROLLERS,
     ...PRIVACY_CONTROLLERS,
@@ -90,6 +124,9 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     ...PERFORMANCE_CONTROLLERS,
     ...ENGAGEMENT_CONTROLLERS,
     ...REPORT_CONTROLLERS,
+    ...CORE_EXT_CONTROLLERS,
+    ...ASSISTANT_CONTROLLERS,
+    ...CUSTOMER_PORTAL_CONTROLLERS,
   ],
   imports: [
     PermissionModule,
@@ -105,6 +142,12 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     LeadModule,
     OpportunityModule,
     SalesModule,
+    PromotionModule,
+    InboxModule,
+    KnowledgeModule,
+    SurveyModule,
+    CalendarModule,
+    RecurringModule,
     SupportModule,
     NotificationModule,
     WarrantyModule,
@@ -117,6 +160,9 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     EngagementModule,
     ReportModule,
     WmsSyncModule,
+    CoreExtModule,
+    AssistantModule,
+    CustomerPortalModule,
   ],
   exports: [],
 })

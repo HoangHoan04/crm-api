@@ -162,11 +162,7 @@ export class DataRequestService {
       const s = await this.subjects.get(r.subjectType, r.subjectId);
       if (s.type === 'customer' && s.customerType !== 'individual')
         notes.push('Khách là doanh nghiệp: chỉ ẩn danh người liên hệ.');
-      const done = await this.subjects.anonymize(user, s);
-      await this.messages.update(
-        { subjectType: r.subjectType, subjectId: r.subjectId },
-        { address: null as any, body: '[đã xóa]' },
-      );
+      const done = await this.subjects.erase(user, s);
       notes.push(`Đã ẩn danh: ${done.join(', ') || 'không có dữ liệu cá nhân'}.`);
       await this.repo.update(id, { subjectName: 'Đã xóa theo yêu cầu' });
     }

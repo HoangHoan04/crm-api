@@ -1,3 +1,4 @@
+import { vnDate } from '~/common/helpers/vn-date';
 import { InvoiceService } from '../../finance/services/invoice.service';
 import { CommissionService } from '../../performance/services/commission.service';
 import { applyScope, inScope, scopeOf } from '~/common/helpers/scope.helper';
@@ -36,13 +37,14 @@ import {
   round2,
   undeliveredShare,
 } from '../sales.rules';
+import { PromotionService } from '../../promotion/promotion.service';
 import { WmsLinkService } from '../../wms/services/wms-link.service';
 import { applyCumulative, orderStatusAfter } from '../../wms/wms.rules';
 import { CustomerCreditService } from './customer-credit.service';
 import { PriceListService } from './price-list.service';
 import { SalesLogService } from './sales-log.service';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => vnDate();
 const DOC = 'sales_order';
 
 @Injectable()
@@ -60,7 +62,14 @@ export class SalesOrderService {
     private readonly loyalty: LoyaltyService,
     private readonly notices: NotificationService,
     private readonly wms: WmsLinkService,
+    private readonly promotions: PromotionService,
   ) {}
+
+  /** Khách đưa mã mà không dùng được thì báo ngay, không lặng lẽ bỏ qua. */
+  private assertCoupons(rejected: { code: string; reason: string }[]) {
+    if (rejected.length)
+      throw new BusinessException(rejected.map(r => `${r.code}: ${r.reason}`).join('; '));
+  }
 
   private err(key: string): never {
     throw new BusinessException(this.i18n.commonTranslate(key));
@@ -138,7 +147,7 @@ export class SalesOrderService {
     return t ? round2((grandTotal * Number(t.depositPercent)) / 100) : 0;
   }
 
-  private async buildLines(dto: SaveOrderDto, orderDate: string) {
+  private async buildLines(dto: SaveOrderDto, orderDate: string, channel = 'direct') {
     const ids = dto.lines.map(l => l.productId);
     const products = await this.repo.manager.find(ProductEntity, {
       where: { id: In(ids), isDeleted: false },
@@ -163,14 +172,28 @@ export class SalesOrderService {
         unitCost: prices[l.productId].unitCost,
       };
     });
-    let totals = computeDocument(inputs, dto.orderDiscountPercent ?? 0);
+    // K-04: khuyến mại tính trên tiền còn lại sau chiết khấu dòng, trước chiết khấu đơn và đổi điểm.
+    const promo = await this.promotions.evaluate({
+      channel,
+      customerId: dto.customerId,
+      codes: dto.couponCodes,
+      lines: dto.lines.map((l, i) => ({
+        productId: l.productId,
+        qty: l.qty,
+        amount: round2(
+          round2(l.qty * inputs[i].listPrice) * (1 - inputs[i].lineDiscountPercent / 100),
+        ),
+      })),
+    });
+    const priced = inputs.map((x, i) => ({ ...x, promoDiscount: promo.lineDiscounts[i] }));
+    let totals = computeDocument(priced, dto.orderDiscountPercent ?? 0);
     const redeem = await this.loyalty.quoteRedeem(
       dto.customerId,
       dto.redeemPoints,
       totals.netAmount,
     );
     if (redeem.points)
-      totals = computeDocument(inputs, dto.orderDiscountPercent ?? 0, redeem.amount);
+      totals = computeDocument(priced, dto.orderDiscountPercent ?? 0, redeem.amount);
     // Đơn tạo thẳng (không qua báo giá) không có bước duyệt chiết khấu → không cho bán dưới giá sàn.
     if (totals.belowFloor) this.err('order_below_floor_use_quotation');
     const rows = totals.lines.map((t, i) => {
@@ -184,7 +207,10 @@ export class SalesOrderService {
         qty: t.qty,
         listPrice: t.listPrice,
         unitPrice: t.effectiveUnitPrice,
-        discountAmount: round2(t.lineDiscountAmount + t.allocatedOrderDiscount),
+        lineDiscountPercent: t.lineDiscountPercent,
+        discountAmount: round2(
+          t.lineDiscountAmount + (t.promoDiscount ?? 0) + t.allocatedOrderDiscount,
+        ),
         netAmount: t.netAmount,
         taxRate: t.taxRate,
         taxAmount: t.taxAmount,
@@ -192,7 +218,26 @@ export class SalesOrderService {
         unitCost: t.unitCost ?? null,
       };
     });
-    return { totals, rows, redeemPoints: redeem.points };
+    return { totals, rows, redeemPoints: redeem.points, promo };
+  }
+
+  /** Tính thử đơn: khuyến mại, tiền từng dòng, không lưu. */
+  async preview(user: UserDto, dto: SaveOrderDto) {
+    const { totals, rows, redeemPoints, promo } = await this.buildLines(
+      dto,
+      dto.orderDate || today(),
+      user.customerId ? 'portal' : 'direct',
+    );
+    return {
+      data: {
+        ...totals,
+        lines: rows.map((r, i) => ({ ...r, promoDiscount: totals.lines[i].promoDiscount })),
+        redeemPoints,
+        promotions: promo.applied,
+        promotionHints: promo.hints,
+        rejectedCodes: promo.rejected,
+      },
+    };
   }
 
   private async writeLines(user: UserDto, salesOrderId: string, rows: Record<string, any>[]) {
@@ -209,7 +254,12 @@ export class SalesOrderService {
   async create(user: UserDto, dto: SaveOrderDto) {
     const customer = await this.checkParties(dto);
     const orderDate = dto.orderDate || today();
-    const { totals, rows, redeemPoints } = await this.buildLines(dto, orderDate);
+    const { totals, rows, redeemPoints, promo } = await this.buildLines(
+      dto,
+      orderDate,
+      user.customerId ? 'portal' : 'direct',
+    );
+    this.assertCoupons(promo.rejected);
     const o = this.repo.create({
       id: uuidv4(),
       code: await this.numberSeries.next('salesOrder'),
@@ -227,10 +277,17 @@ export class SalesOrderService {
       status: 'draft',
       grossAmount: totals.grossAmount,
       discountAmount: round2(
-        totals.lineDiscountAmount + totals.orderDiscountAmount + totals.redeemAmount,
+        totals.lineDiscountAmount +
+          totals.promotionAmount +
+          totals.orderDiscountAmount +
+          totals.redeemAmount,
       ),
       redeemPoints,
       redeemAmount: totals.redeemAmount,
+      orderDiscountPercent: totals.orderDiscountPercent,
+      promotions: promo.applied,
+      promotionAmount: totals.promotionAmount,
+      couponCodes: promo.applied.flatMap(a => a.couponCode ?? []),
       netAmount: totals.netAmount,
       taxAmount: totals.taxAmount,
       grandTotal: totals.grandTotal,
@@ -300,6 +357,7 @@ export class SalesOrderService {
       discountAmount: round2(
         Number(q.lineDiscountAmount) + Number(q.orderDiscountAmount) + Number(q.redeemAmount),
       ),
+      orderDiscountPercent: q.orderDiscountPercent,
       redeemPoints: q.redeemPoints,
       redeemAmount: q.redeemAmount,
       netAmount: q.netAmount,
@@ -320,6 +378,7 @@ export class SalesOrderService {
         qty: l.qty,
         listPrice: l.listPrice,
         unitPrice: round2(Number(l.netAmount) / Number(l.qty)),
+        lineDiscountPercent: l.lineDiscountPercent,
         discountAmount: round2(Number(l.qty) * Number(l.listPrice) - Number(l.netAmount)),
         netAmount: l.netAmount,
         taxRate: l.taxRate,
@@ -360,10 +419,15 @@ export class SalesOrderService {
       });
     } else {
       await this.checkParties({ ...dto, customerId: o.customerId });
-      const { totals, rows, redeemPoints } = await this.buildLines(
-        { ...dto, customerId: o.customerId },
+      const [creator] = await this.repo.query(`SELECT "customerId" FROM users WHERE id = $1`, [
+        o.createdBy,
+      ]);
+      const { totals, rows, redeemPoints, promo } = await this.buildLines(
+        { ...dto, customerId: o.customerId, couponCodes: dto.couponCodes ?? o.couponCodes },
         o.orderDate,
+        creator?.customerId ? 'portal' : 'direct',
       );
+      this.assertCoupons(promo.rejected);
       await this.repo.update(id, {
         contactId: dto.contactId ?? null,
         expectedDeliveryDate: dto.expectedDeliveryDate ?? null,
@@ -371,10 +435,17 @@ export class SalesOrderService {
         paymentTermId: dto.paymentTermId ?? null,
         grossAmount: totals.grossAmount,
         discountAmount: round2(
-          totals.lineDiscountAmount + totals.orderDiscountAmount + totals.redeemAmount,
+          totals.lineDiscountAmount +
+            totals.promotionAmount +
+            totals.orderDiscountAmount +
+            totals.redeemAmount,
         ),
         redeemPoints,
         redeemAmount: totals.redeemAmount,
+        orderDiscountPercent: totals.orderDiscountPercent,
+        promotions: promo.applied,
+        promotionAmount: totals.promotionAmount,
+        couponCodes: promo.applied.flatMap(a => a.couponCode ?? []),
         netAmount: totals.netAmount,
         taxAmount: totals.taxAmount,
         grandTotal: totals.grandTotal,
@@ -446,6 +517,19 @@ export class SalesOrderService {
     // QT-52: trừ điểm ngay khi xác nhận (kể cả đơn bị giữ) để không đổi cùng một điểm hai lần.
     if (o.redeemPoints > 0)
       await this.loyalty.redeem(o.customerId, o.redeemPoints, 'sales_order', o.id, `Đơn ${o.code}`);
+    // K-04: lượt khuyến mại cũng tính từ lúc xác nhận; chương trình đã hết thì phải tính lại đơn.
+    if (o.promotions?.length)
+      await this.promotions.commit(
+        {
+          type: 'sales_order',
+          id: o.id!,
+          code: o.code,
+          customerId: o.customerId,
+          netAmount: Number(o.netAmount),
+        },
+        o.promotions,
+        user.id,
+      );
     await this.repo.update(id, {
       status: hold ? 'on_hold' : 'confirmed',
       holdReason: hold ? (result.outcome === 'hold' ? 'credit_limit' : 'overdue') : null,
@@ -708,6 +792,7 @@ export class SalesOrderService {
         `${status === 'cancelled' ? 'Hủy' : 'Đóng phần còn lại'} đơn ${o.code}`,
       );
     }
+    if (status === 'cancelled') await this.promotions.release('sales_order', id);
     await this.wms.orderClosed(o, reason);
     await this.log.approval(user, DOC, id, 'cancel', 0, reason);
     await this.log.action(

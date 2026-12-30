@@ -19,6 +19,10 @@ import { LeadSourceEntity, ReasonCodeEntity } from './catalog.entity';
   `"status" <> 'converted' OR ("convertedAt" IS NOT NULL AND "convertedCustomerId" IS NOT NULL)`,
 )
 export class LeadEntity extends PrimaryBaseEntity {
+  @ApiPropertyOptional({ description: 'Giá trị các trường tùy chỉnh khai ở Core' })
+  @Column({ type: 'jsonb', nullable: true })
+  customData?: Record<string, any> | null;
+
   @ApiProperty() @Column({ type: 'varchar', length: 50 }) code: string;
   @ApiProperty() @Column({ type: 'varchar', length: 255 }) fullName: string;
   @ApiPropertyOptional()

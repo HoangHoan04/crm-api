@@ -64,14 +64,20 @@ export class AdminTargetController {
 @DefController('commissions')
 export class AdminCommissionController {
   constructor(private readonly service: CommissionService) {}
+  @DefPost('send-hrm/:period', { summary: 'Gửi hoa hồng đã duyệt sang bảng lương HRM' }) sendHrm(
+    @Param('period') period: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.sendToHrm(user, period);
+  }
   @DefGet('policies') policies() {
     return this.service.listPolicies();
   }
   @DefPost('policies') savePolicy(@Body() dto: SavePolicyDto, @CurrentUser() user: UserDto) {
     return this.service.savePolicy(user, dto);
   }
-  @DefGet('splits/:orderId') splits(@Param('orderId') id: string) {
-    return this.service.getSplits(id);
+  @DefGet('splits/:orderId') splits(@Param('orderId') id: string, @CurrentUser() user: UserDto) {
+    return this.service.getSplits(user, id);
   }
   @DefPut('splits/:orderId', { summary: 'Chia hoa hồng trên đơn (QT-53)' }) saveSplits(
     @Param('orderId') id: string,

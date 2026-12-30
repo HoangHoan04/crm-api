@@ -4,12 +4,13 @@ import { AppSettingRepo } from '~/repositories';
 import { TypeOrmExModule } from '~/typeorm';
 import { ActionLogModule } from '../action-log';
 import { AppSettingService } from './app-setting.service';
+import { CompanyProfileService } from './company-profile.service';
 
 @ChildModule({
-  providers: [AppSettingService],
+  providers: [AppSettingService, CompanyProfileService],
   controllers: [],
   imports: [TypeOrmExModule.forCustomRepository([AppSettingRepo]), ActionLogModule],
-  exports: [AppSettingService],
+  exports: [AppSettingService, CompanyProfileService],
 })
 export class AppSettingModule implements NestModule {
   configure(_consumer: MiddlewareConsumer) {}

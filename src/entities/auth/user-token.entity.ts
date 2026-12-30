@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { PrimaryBaseEntity } from '../base.entity';
 import { UserEntity } from './user.entity';
 
@@ -36,6 +36,11 @@ export class UserTokenEntity extends PrimaryBaseEntity {
   @ApiProperty({ description: 'UUID thiết bị từ header tokenid' })
   @Column({ type: 'varchar', length: 100, name: 'deviceId' })
   tokenId: string;
+
+  @ApiPropertyOptional({ description: 'Phiên của Core nếu đăng nhập qua Core' })
+  @Index()
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  coreSid?: string | null;
 
   @ManyToOne(() => UserEntity, { nullable: false, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'userId' })

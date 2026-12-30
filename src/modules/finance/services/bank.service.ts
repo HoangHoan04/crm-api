@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Workbook } from 'exceljs';
 import { SYSTEM_USER_ID } from '~/common/constants';
 import { DefTransaction } from '~/common/core/decorator';
@@ -10,15 +10,18 @@ import { OpenItem, parseCsv, parseStatement, parseWhen, suggestMatches } from '.
 import { BankFilterDto, ConfirmBankTxDto, SepayEventDto } from '../dto';
 import { FinanceBase, vnDate } from './finance-base';
 import { InvoiceService } from './invoice.service';
+import { PaymentQrService } from './payment-qr.service';
 import { PaymentService } from './payment.service';
 
 /** Giao dịch ngân hàng (NV-07): nhận từ SePay hoặc sao kê, gợi ý hóa đơn, kế toán xác nhận mới thành phiếu thu. */
 @Injectable()
 export class BankService extends FinanceBase {
+  private readonly logger = new Logger(BankService.name);
   constructor(
     private readonly repo: BankTransactionRepo,
     private readonly payments: PaymentService,
     private readonly invoices: InvoiceService,
+    private readonly qr: PaymentQrService,
     i18n: I18nCustomService,
     actionLog: ActionLogService,
   ) {
@@ -35,7 +38,7 @@ export class BankService extends FinanceBase {
       .orIgnore()
       .returning('id')
       .execute();
-    return (r.raw as any[]).length > 0;
+    return ((r.raw as any[])[0]?.id as string | undefined) ?? null;
   }
 
   /** Cùng một giao dịch có thể đến từ cả SePay lẫn sao kê: so mã tham chiếu, tài khoản, số tiền, chiều. */
@@ -62,8 +65,8 @@ export class BankService extends FinanceBase {
       return { success: true };
     const direction = dto.transferType;
     const ref = dto.referenceCode?.trim().slice(0, 100) || undefined;
-    if (!(await this.known('sepay', account, ref, { amount, direction })))
-      await this.insertNew({
+    if (!(await this.known('sepay', account, ref, { amount, direction }))) {
+      const id = await this.insertNew({
         source: 'sepay',
         externalId: String(dto.id),
         bankName: dto.gateway?.slice(0, 100),
@@ -75,6 +78,12 @@ export class BankService extends FinanceBase {
         referenceCode: ref,
         createdBy: SYSTEM_USER_ID,
       });
+      // Ghép hỏng thì giao dịch vẫn nằm ở hàng chờ cho kế toán, không được làm hỏng việc nhận.
+      if (id && direction === 'in')
+        await this.autoConfirm(id).catch(e =>
+          this.logger.warn(`Không tự ghép được giao dịch ${id}: ${e?.message}`),
+        );
+    }
     return { success: true };
   }
 
@@ -218,9 +227,34 @@ export class BankService extends FinanceBase {
   }
 
   /** Xác nhận: ghi phiếu thu và gắn hóa đơn trong cùng một giao dịch CSDL. */
-  @DefTransaction()
   async confirm(user: UserDto, id: string, dto: ConfirmBankTxDto) {
     await this.invoices.assertAccountantPublic(user);
+    return this.post(user, id, dto);
+  }
+
+  /**
+   * Tự lập phiếu thu khi nội dung ghi đúng mã của đúng một chứng từ và tiền không vượt số còn nợ.
+   * Chỉ cho giao dịch SePay báo về (có chữ ký), bật ở phần tài khoản VietQR. Ghép sai thì hủy phiếu thu như thường.
+   */
+  async autoConfirm(id: string) {
+    if (!(await this.qr.account())?.autoConfirm) return;
+    const b = (await this.repo.findOne({ where: { id } }))!;
+    const hits = suggestMatches(
+      { amount: Number(b.amount), content: b.content },
+      await this.openItems(),
+    ).filter(s => s.confidence === 'high');
+    if (hits.length !== 1) return;
+    const [h] = hits;
+    await this.post({ id: SYSTEM_USER_ID, name: 'Tự động (SePay)' } as UserDto, id, {
+      customerId: h.customerId,
+      salesOrderId: h.salesOrderId,
+      allocations: h.invoiceId ? [{ invoiceId: h.invoiceId, amount: Number(b.amount) }] : undefined,
+      autoAllocate: false,
+    });
+  }
+
+  @DefTransaction()
+  async post(user: UserDto, id: string, dto: ConfirmBankTxDto) {
     const b = await this.lockNew(id);
     if (b.status !== 'new' || b.direction !== 'in') this.err('bank_tx_bad_status');
     const r = await this.payments.create(user, {

@@ -1,11 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import { In } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { DefTransaction } from '~/common/core/decorator';
 import { getRoleCodes } from '~/common/helpers/role.helper';
-import { applyScope } from '~/common/helpers/scope.helper';
+import { applyScope, customerInScope } from '~/common/helpers/scope.helper';
 import { PaginationDto, UserDto } from '~/dto';
-import { CustomerEntity, PaymentTermEntity } from '~/entities';
+import { CustomerEntity, InvoiceEntity, PaymentTermEntity } from '~/entities';
 import {
   CollectionNoteRepo,
   InvoiceLineRepo,
@@ -19,13 +20,16 @@ import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
 import { NumberSeriesService } from '../../number-series/number-series.service';
 import { MessagingService } from '../../privacy/services/messaging.service';
 import { SubjectService } from '../../privacy/services/subject.service';
-import { CollectionNoteDto, InvoiceFilterDto, IssueInvoiceDto } from '../dto';
+import { AdjustInvoiceDto, CollectionNoteDto, InvoiceFilterDto, IssueInvoiceDto } from '../dto';
 import {
+  adjustmentError,
+  adjustmentLine,
   AGING_ACTION,
   agingBucket,
   billableLines,
   daysBetween,
   dueDateOf,
+  invoiceStatus,
   outstandingOf,
   r2,
   sumLines,
@@ -128,6 +132,18 @@ export class InvoiceService extends FinanceBase {
     return this.assertAccountant(user);
   }
 
+  /** Người chỉ được xem khách của mình thì không mở được chứng từ của khách khác, kể cả khi biết mã. */
+  async assertCustomerScope(user: UserDto, customerId: string) {
+    if (!(await customerInScope(this.repo.manager, user, customerId)))
+      throw new NotFoundException(this.i18n.commonTranslate('customer_not_found'));
+  }
+
+  async assertInvoiceScope(user: UserDto, id: string) {
+    const i = await this.repo.findOne({ where: { id, isDeleted: false } });
+    if (!i || !(await customerInScope(this.repo.manager, user, i.customerId)))
+      throw new NotFoundException(this.i18n.commonTranslate('invoice_not_found'));
+  }
+
   /** QT-18: hóa đơn cho công ty phải có mã số thuế và địa chỉ. */
   async buyerOrFail(customerId: string) {
     const buyer = (await this.repo.manager.findOne(CustomerEntity, {
@@ -157,6 +173,10 @@ export class InvoiceService extends FinanceBase {
       )
       .getCount();
     if (dup) this.err('invoice_no_duplicate');
+    if (i.originalInvoiceId) {
+      const o = await this.repo.findOne({ where: { id: i.originalInvoiceId } });
+      if (!o?.invoiceNo) this.err('invoice_original_not_issued');
+    }
     let dueDate = dto.invoiceDate;
     if (i.salesOrder?.paymentTermId) {
       const pt = await this.repo.manager.findOne(PaymentTermEntity, {
@@ -177,6 +197,7 @@ export class InvoiceService extends FinanceBase {
       status: 'issued',
       updatedBy: user.id,
     });
+    if (i.adjustmentType) await this.applyAdjustment(user, i);
     if (i.kind === 'invoice' && i.salesOrderId) {
       await this.payments.allocateDeposits(i.salesOrderId);
       const after = (await this.repo.findOne({ where: { id } }))!;
@@ -201,25 +222,145 @@ export class InvoiceService extends FinanceBase {
   async cancelRequest(user: UserDto, id: string, reason: string) {
     await this.assertAccountant(user);
     const i = await this.getOrFail(id);
-    if (i.status !== 'requested' || i.kind !== 'invoice') this.err('invoice_bad_status');
+    // Hóa đơn giảm do trả hàng đã trừ công nợ lúc hoàn tất phiếu trả nên không hủy được ở đây.
+    if (i.status !== 'requested' || (i.kind !== 'invoice' && !i.adjustmentType))
+      this.err('invoice_bad_status');
     // Có thể đã có hóa đơn thật ở cơ quan thuế: không được hủy đề nghị.
     if (['sending', 'unknown', 'issued'].includes(i.einvoiceStatus ?? ''))
       this.err('einvoice_cannot_cancel');
-    for (const l of i.lines ?? [])
-      if (l.salesOrderLineId)
-        await this.orderLines.decrement({ id: l.salesOrderLineId }, 'billedQty', Number(l.qty));
+    // Điều chỉnh, thay thế không làm đổi số đã lập hóa đơn của đơn.
+    if (!i.adjustmentType)
+      for (const l of i.lines ?? [])
+        if (l.salesOrderLineId)
+          await this.orderLines.decrement({ id: l.salesOrderLineId }, 'billedQty', Number(l.qty));
     await this.repo.update(id, { status: 'cancelled', updatedBy: user.id });
-    if (i.salesOrderId) await this.refreshBilling(i.salesOrderId);
+    if (i.salesOrderId && !i.adjustmentType) await this.refreshBilling(i.salesOrderId);
     await this.log(user, 'InvoiceEntity', id, `Hủy đề nghị ${i.code}: ${reason}`);
     return { message: this.i18n.commonTranslate('update_success') };
   }
 
-  async findOne(id: string) {
+  /** Lập đề nghị điều chỉnh hoặc thay thế cho hóa đơn đã có số. Công nợ chỉ đổi khi đề nghị này có số. */
+  @DefTransaction()
+  async adjust(user: UserDto, id: string, dto: AdjustInvoiceDto) {
+    await this.assertAccountant(user);
+    // Khóa hóa đơn gốc để hai người không cùng lập một lúc.
+    await this.repo.query(`SELECT id FROM invoices WHERE id = $1 FOR UPDATE`, [id]);
+    const o = await this.getOrFail(id);
+    const others = await this.repo.find({ where: { originalInvoiceId: id, isDeleted: false } });
+    const bad = adjustmentError(o, dto.type, others);
+    if (bad) this.err(bad);
+    const input = dto.type === 'info' ? [] : (dto.lines ?? []);
+    if (dto.type !== 'info' && !input.length) this.err('invoice_adjust_lines_required');
+    const known = new Set((o.lines ?? []).map(l => l.productId));
+    if (input.some(l => !known.has(l.productId))) this.err('invoice_adjust_line_unknown');
+    const ls = input.map(l => ({ ...l, ...adjustmentLine(l) }));
+    const t = sumLines(ls);
+    if (dto.type !== 'info' && t.total <= 0) this.err('invoice_adjust_lines_required');
+    if (dto.type === 'decrease' && t.total > r2(Number(o.total) - Number(o.creditedAmount)))
+      this.err('invoice_adjust_exceeds');
+    const kind = ['increase', 'replace'].includes(dto.type) ? 'invoice' : 'credit_note';
+    const newId = uuidv4();
+    const code = await this.numberSeries.next(kind === 'invoice' ? 'invoice' : 'creditNote');
+    await this.repo.insert({
+      id: newId,
+      code,
+      kind,
+      customerId: o.customerId,
+      salesOrderId: o.salesOrderId,
+      originalInvoiceId: id,
+      adjustmentType: dto.type,
+      adjustmentReason: dto.reason,
+      deliveryDate: dto.type === 'replace' ? o.deliveryDate : vnDate(),
+      ...t,
+      status: 'requested',
+      createdBy: user.id,
+    } as any);
+    for (const l of ls)
+      await this.lines.insert({ invoiceId: newId, ...l, createdBy: user.id } as any);
+    const what = dto.type === 'replace' ? 'thay thế' : 'điều chỉnh';
+    await this.log(
+      user,
+      'InvoiceEntity',
+      id,
+      `Lập đề nghị ${what} ${code} cho hóa đơn ${o.invoiceNo}: ${dto.reason}`,
+    );
+    return {
+      message: this.i18n.commonTranslate('create_success'),
+      data: { id: newId, code, ...t },
+    };
+  }
+
+  /** Trong lúc đề nghị chờ số, hóa đơn gốc có thể đã bị trả hàng: kiểm lại trước khi phát hành và khi ghi số. */
+  assertAdjustable(i: InvoiceEntity, o: InvoiceEntity) {
+    if (!o.invoiceNo || o.status === 'cancelled') this.err('invoice_original_not_issued');
+    if (
+      i.adjustmentType === 'decrease' &&
+      r2(Number(o.creditedAmount) + Number(i.total)) > Number(o.total)
+    )
+      this.err('invoice_adjust_exceeds');
+    if (i.adjustmentType === 'replace' && Number(o.creditedAmount) > 0)
+      this.err('invoice_adjusted_no_replace');
+  }
+
+  /** Hóa đơn điều chỉnh, thay thế vừa có số: sửa công nợ của hóa đơn gốc. */
+  private async applyAdjustment(user: UserDto, i: InvoiceEntity) {
+    await this.repo.query(`SELECT id FROM invoices WHERE id = $1 FOR UPDATE`, [
+      i.originalInvoiceId,
+    ]);
+    const o = (await this.repo.findOne({ where: { id: i.originalInvoiceId } }))!;
+    this.assertAdjustable(i, o);
+    if (i.adjustmentType === 'decrease') {
+      const before = Math.max(outstandingOf(o), 0);
+      const creditedAmount = r2(Number(o.creditedAmount) + Number(i.total));
+      await this.repo.update(o.id!, {
+        creditedAmount,
+        status: invoiceStatus({ ...o, creditedAmount } as any),
+      });
+      const over = r2(Number(i.total) - before);
+      if (over > 0)
+        await this.payments.recordOverpayment(
+          user,
+          o.customerId,
+          o.id!,
+          over,
+          'offset',
+          `Điều chỉnh giảm ${i.code}`,
+        );
+    }
+    if (i.adjustmentType === 'replace') {
+      const paid = Number(o.paidAmount);
+      await this.payments.moveAllocations(o.id!, i.id!);
+      await this.repo.update(o.id!, { status: 'cancelled', paidAmount: 0, replacedById: i.id });
+      const n = (await this.repo.findOne({ where: { id: i.id } }))!;
+      await this.repo.update(i.id!, {
+        paidAmount: paid,
+        status: invoiceStatus({ ...n, paidAmount: paid } as any),
+      });
+      const over = r2(paid - Number(i.total));
+      if (over > 0)
+        await this.payments.recordOverpayment(
+          user,
+          o.customerId,
+          i.id!,
+          over,
+          'offset',
+          `Thay thế hóa đơn ${o.invoiceNo}`,
+        );
+    }
+  }
+
+  async findOne(user: UserDto, id: string) {
+    await this.assertInvoiceScope(user, id);
     const i = await this.getOrFail(id);
     const allocations = await this.payments.byInvoices([id]);
     const credits = await this.repo.find({
-      where: { originalInvoiceId: id, kind: 'credit_note', isDeleted: false },
+      where: { originalInvoiceId: id, isDeleted: false },
+      order: { createdDate: 'ASC' },
     });
+    const related = [i.originalInvoiceId, i.replacedById].filter(Boolean) as string[];
+    const links = related.length ? await this.repo.find({ where: { id: In(related) } }) : [];
+    const original = links.find(x => x.id === i.originalInvoiceId) ?? null;
+    const replacedBy = links.find(x => x.id === i.replacedById) ?? null;
     const notes = await this.notes.find({
       where: { invoiceId: id, isDeleted: false },
       order: { createdDate: 'DESC' },
@@ -236,6 +377,8 @@ export class InvoiceService extends FinanceBase {
         daysOverdue: i.dueDate ? Math.max(0, daysBetween(i.dueDate, today)) : 0,
         allocations,
         credits,
+        original,
+        replacedBy,
         notes,
       },
     };
@@ -357,7 +500,8 @@ export class InvoiceService extends FinanceBase {
   }
 
   /** Đối chiếu công nợ với khách: hóa đơn, điều chỉnh, phiếu thu, số dư. */
-  async statement(customerId: string, from: string, to: string) {
+  async statement(user: UserDto, customerId: string, from: string, to: string) {
+    await this.assertCustomerScope(user, customerId);
     const rows: any[] = await this.repo.query(
       `SELECT * FROM (
          SELECT to_char(COALESCE(i."invoiceDate", i."deliveryDate"), 'YYYY-MM-DD') AS d, i.code, i."invoiceNo" AS ref,
@@ -395,11 +539,13 @@ export class InvoiceService extends FinanceBase {
   }
 
   async addNote(user: UserDto, dto: CollectionNoteDto) {
+    await this.assertCustomerScope(user, dto.customerId);
     await this.notes.insert({ ...dto, authorName: user.name, createdBy: user.id } as any);
     return { message: this.i18n.commonTranslate('create_success') };
   }
 
-  async customerNotes(customerId: string) {
+  async customerNotes(user: UserDto, customerId: string) {
+    await this.assertCustomerScope(user, customerId);
     return {
       data: await this.notes.find({
         where: { customerId, isDeleted: false },

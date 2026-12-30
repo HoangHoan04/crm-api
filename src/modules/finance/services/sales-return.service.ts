@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 import { DefTransaction } from '~/common/core/decorator';
 import { getRoleCodes } from '~/common/helpers/role.helper';
-import { applyScope } from '~/common/helpers/scope.helper';
+import { applyScope, inScope } from '~/common/helpers/scope.helper';
 import { PaginationDto, UserDto } from '~/dto';
 import {
   InvoiceLineRepo,
@@ -18,7 +18,14 @@ import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
 import { NumberSeriesService } from '../../number-series/number-series.service';
 import { WmsLinkService } from '../../wms/services/wms-link.service';
 import { CreateReturnDto, ReturnFilterDto } from '../dto';
-import { invoiceStatus, outstandingOf, r2, returnLine, sumLines } from '../finance.rules';
+import {
+  invoiceStatus,
+  outstandingOf,
+  r2,
+  returnLine,
+  splitReturn,
+  sumLines,
+} from '../finance.rules';
 import { FinanceBase, vnDate } from './finance-base';
 import { PaymentService } from './payment.service';
 
@@ -64,7 +71,8 @@ export class SalesReturnService extends FinanceBase {
       where: { id: dto.salesOrderId, isDeleted: false },
       relations: { lines: true },
     });
-    if (!o) throw new NotFoundException(this.i18n.commonTranslate('order_not_found'));
+    if (!o || !(await inScope(this.repo.manager, user, o.ownerEmployeeId)))
+      throw new NotFoundException(this.i18n.commonTranslate('order_not_found'));
     const byId = new Map((o.lines ?? []).map(l => [l.id, l]));
     const out: any[] = [];
     for (const r of dto.lines) {
@@ -169,65 +177,87 @@ export class SalesReturnService extends FinanceBase {
   async complete(user: UserDto, id: string) {
     const r = await this.getOrFail(id);
     if (r.status !== 'received') this.err('return_bad_status');
-    // Hóa đơn gốc: hóa đơn gần nhất của đơn có chứa các dòng trả.
-    const lineIds = r.lines!.map(l => l.salesOrderLineId);
-    const orig: { invoiceId: string }[] = await this.invoices.query(
-      `SELECT il."invoiceId" FROM invoice_lines il JOIN invoices i ON i.id = il."invoiceId"
-        WHERE il."salesOrderLineId" = ANY($1) AND i.kind = 'invoice' AND i.status <> 'cancelled' AND i."isDeleted" = false
-        ORDER BY i."createdDate" DESC LIMIT 1`,
-      [lineIds],
+    // Hàng giao nhiều đợt nằm ở nhiều hóa đơn: mỗi hóa đơn gốc một hóa đơn giảm, không giảm quá phần của nó.
+    const billed: { salesOrderLineId: string; invoiceId: string; left: string }[] =
+      await this.invoices.query(
+        `SELECT il."salesOrderLineId", il."invoiceId", il.qty - COALESCE((
+             SELECT SUM(cl.qty) FROM invoice_lines cl JOIN invoices c ON c.id = cl."invoiceId"
+              WHERE c."originalInvoiceId" = i.id AND c."salesReturnId" IS NOT NULL AND c.status <> 'cancelled'
+                AND c."isDeleted" = false AND cl."salesOrderLineId" = il."salesOrderLineId"), 0) AS left
+           FROM invoice_lines il JOIN invoices i ON i.id = il."invoiceId"
+          WHERE il."salesOrderLineId" = ANY($1) AND il."isDeleted" = false AND i.kind = 'invoice' AND i.status <> 'cancelled'
+            AND i."isDeleted" = false AND (i."adjustmentType" IS NULL OR (i."adjustmentType" = 'replace' AND i.status <> 'requested'))
+          ORDER BY i."createdDate" DESC`,
+        [r.lines!.map(l => l.salesOrderLineId)],
+      );
+    const groups = splitReturn(
+      r.lines!.map(l => ({
+        ...l,
+        qty: Number(l.qty),
+        netAmount: Number(l.netAmount),
+        taxAmount: Number(l.taxAmount),
+      })),
+      billed.map(b => ({ ...b, left: Number(b.left) })),
     );
-    const origId = orig[0]?.invoiceId;
-    if (!origId) this.err('return_no_invoice');
-    const inv = (await this.invoices.findOne({ where: { id: origId } }))!;
-    const before = outstandingOf(inv);
-    const cnId = uuidv4();
-    const cnCode = await this.numberSeries.next('creditNote');
-    await this.invoices.insert({
-      id: cnId,
-      code: cnCode,
-      kind: 'credit_note',
-      customerId: r.customerId,
-      salesOrderId: r.salesOrderId,
-      originalInvoiceId: origId,
-      salesReturnId: r.id,
-      deliveryDate: vnDate(),
-      subtotal: r.subtotal,
-      taxAmount: r.taxAmount,
-      total: r.total,
-      status: 'requested',
-      createdBy: user.id,
-    } as any);
-    for (const l of r.lines!)
-      await this.invoiceLines.insert({
-        invoiceId: cnId,
-        salesOrderLineId: l.salesOrderLineId,
-        productId: l.productId,
-        description: l.product?.name ?? '',
-        qty: l.qty,
-        unitPrice: l.unitPrice,
-        netAmount: l.netAmount,
-        taxRate: l.taxRate,
-        taxAmount: l.taxAmount,
-        total: l.total,
+    if (!groups) this.err('return_no_invoice');
+    let cnId = '';
+    const codes: string[] = [];
+    let overpaid = 0;
+    let money: any = null;
+    for (const [origId, ls] of groups) {
+      await this.invoices.query(`SELECT id FROM invoices WHERE id = $1 FOR UPDATE`, [origId]);
+      const inv = (await this.invoices.findOne({ where: { id: origId } }))!;
+      const before = Math.max(outstandingOf(inv), 0);
+      const t = sumLines(ls);
+      cnId = uuidv4();
+      const cnCode = await this.numberSeries.next('creditNote');
+      codes.push(cnCode);
+      await this.invoices.insert({
+        id: cnId,
+        code: cnCode,
+        kind: 'credit_note',
+        customerId: r.customerId,
+        salesOrderId: r.salesOrderId,
+        originalInvoiceId: origId,
+        salesReturnId: r.id,
+        deliveryDate: vnDate(),
+        ...t,
+        status: 'requested',
         createdBy: user.id,
       } as any);
-    const creditedAmount = r2(Number(inv.creditedAmount) + Number(r.total));
-    await this.invoices.update(origId, {
-      creditedAmount,
-      status: invoiceStatus({ ...inv, creditedAmount }),
-    });
-    const overpaid = r2(Number(r.total) - Math.max(before, 0));
-    let money: any = null;
-    if (overpaid > 0)
-      money = await this.payments.recordOverpayment(
-        user,
-        r.customerId,
-        origId,
-        overpaid,
-        r.resolution === 'refund' ? 'refund' : 'offset',
-        `Trả hàng ${r.code}`,
-      );
+      for (const l of ls)
+        await this.invoiceLines.insert({
+          invoiceId: cnId,
+          salesOrderLineId: l.salesOrderLineId,
+          productId: l.productId,
+          description: l.product?.name ?? '',
+          qty: l.qty,
+          unitPrice: l.unitPrice,
+          netAmount: l.netAmount,
+          taxRate: l.taxRate,
+          taxAmount: l.taxAmount,
+          total: l.total,
+          createdBy: user.id,
+        } as any);
+      const creditedAmount = r2(Number(inv.creditedAmount) + t.total);
+      await this.invoices.update(origId, {
+        creditedAmount,
+        status: invoiceStatus({ ...inv, creditedAmount }),
+      });
+      const over = r2(t.total - before);
+      if (over > 0) {
+        overpaid = r2(overpaid + over);
+        money = await this.payments.recordOverpayment(
+          user,
+          r.customerId,
+          origId,
+          over,
+          r.resolution === 'refund' ? 'refund' : 'offset',
+          `Trả hàng ${r.code}`,
+        );
+      }
+    }
+    const cnCode = codes.join(', ');
     await this.repo.update(id, { status: 'completed', creditNoteId: cnId, updatedBy: user.id });
     await this.loyalty.reverse(
       r.customerId,
@@ -235,6 +265,7 @@ export class SalesReturnService extends FinanceBase {
       'sales_return',
       r.id,
       `Trả hàng ${r.code}`,
+      { refType: 'sales_order', refId: r.salesOrderId },
     );
     // Hàng trả đã giảm giá bằng điểm thì hoàn điểm theo tỷ lệ tiền hàng trả lại.
     if (r.salesOrderId) {
@@ -268,8 +299,11 @@ export class SalesReturnService extends FinanceBase {
     };
   }
 
-  async findOne(id: string) {
-    return { data: await this.getOrFail(id) };
+  async findOne(user: UserDto, id: string) {
+    const r = await this.getOrFail(id);
+    if (!(await inScope(this.repo.manager, user, r.salesOrder?.ownerEmployeeId)))
+      throw new NotFoundException(this.i18n.commonTranslate('return_not_found'));
+    return { data: r };
   }
 
   async pagination(user: UserDto, body: PaginationDto<ReturnFilterDto>) {

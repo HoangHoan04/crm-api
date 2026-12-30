@@ -20,6 +20,10 @@ import { SalesStageEntity } from './sales-stage.entity';
 @Check(`"status" = 'open' OR "closedAt" IS NOT NULL`)
 @Check(`"status" <> 'lost' OR "lostReasonId" IS NOT NULL`)
 export class OpportunityEntity extends PrimaryBaseEntity {
+  @ApiPropertyOptional({ description: 'Giá trị các trường tùy chỉnh khai ở Core' })
+  @Column({ type: 'jsonb', nullable: true })
+  customData?: Record<string, any> | null;
+
   @ApiProperty() @Column({ type: 'varchar', length: 50 }) code: string;
   @ApiProperty() @Column({ type: 'varchar', length: 255 }) name: string;
   @ApiProperty() @Column({ type: 'uuid' }) customerId: string;

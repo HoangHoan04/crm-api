@@ -106,6 +106,9 @@ export class CommissionPeriodEntity extends PrimaryBaseEntity {
   @ApiPropertyOptional()
   @Column({ type: 'varchar', length: 255, nullable: true })
   approvedByName?: string;
+  @ApiPropertyOptional({ description: 'Lần gửi gần nhất sang bảng lương HRM' })
+  @Column({ type: 'timestamptz', nullable: true })
+  hrmSentAt?: Date;
   @ApiProperty() @Column(money) totalAmount: number;
 }
 

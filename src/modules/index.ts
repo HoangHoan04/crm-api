@@ -23,3 +23,4 @@ export * from './call-center';
 export * from './automation';
 export * from './public';
 export * from './wms-sync';
+export * from './core';

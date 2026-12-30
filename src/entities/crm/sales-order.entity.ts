@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { EmployeeEntity } from '../auth/employee.entity';
+import { AppliedPromotion } from './promotion.entity';
 import { PrimaryBaseEntity } from '../base.entity';
 import { ContactEntity } from './contact.entity';
 import { CustomerEntity } from './customer.entity';
@@ -82,6 +83,18 @@ export class SalesOrderEntity extends PrimaryBaseEntity {
   @ApiProperty({ description: 'Tiền giảm do đổi điểm, trước thuế' })
   @Column({ type: 'numeric', precision: 18, scale: 2, default: 0 })
   redeemAmount: number;
+  @ApiProperty({ description: 'Chiết khấu toàn đơn (%)' })
+  @Column({ type: 'numeric', precision: 7, scale: 4, default: 0 })
+  orderDiscountPercent: number;
+  @ApiProperty({ description: 'Khuyến mại đã áp (K-04)' })
+  @Column({ type: 'jsonb', default: [] })
+  promotions: AppliedPromotion[];
+  @ApiProperty({ description: 'Tiền giảm do khuyến mại, trước thuế' })
+  @Column({ type: 'numeric', precision: 18, scale: 2, default: 0 })
+  promotionAmount: number;
+  @ApiProperty({ description: 'Mã giảm giá khách đưa' })
+  @Column({ type: 'jsonb', default: [] })
+  couponCodes: string[];
   @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) confirmedAt?: Date;
   @ApiPropertyOptional({ description: 'Lúc chuyển sang Kho vận; có thì số giao do Kho vận báo' })
   @Column({ type: 'timestamptz', nullable: true })
@@ -134,6 +147,11 @@ export class SalesOrderLineEntity extends PrimaryBaseEntity {
   @ApiProperty()
   @Column({ type: 'numeric', precision: 18, scale: 2, default: 0 })
   discountAmount: number;
+  @ApiPropertyOptional({
+    description: 'Chiết khấu dòng (%) người bán nhập; trống ở đơn lập trước bản v2',
+  })
+  @Column({ type: 'numeric', precision: 7, scale: 4, nullable: true })
+  lineDiscountPercent?: number | null;
   @ApiProperty() @Column({ type: 'numeric', precision: 18, scale: 2 }) netAmount: number;
   @ApiProperty() @Column({ type: 'numeric', precision: 7, scale: 4 }) taxRate: number;
   @ApiProperty() @Column({ type: 'numeric', precision: 18, scale: 2 }) taxAmount: number;

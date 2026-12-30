@@ -198,6 +198,12 @@ export class AdminMarketplaceShopController {
   ) {
     return this.sync.pull(id, user);
   }
+  @DefPost(':id/settlements-pull', { summary: 'Lấy bảng sàn trả tiền ngay' }) pullSettlements(
+    @Param('id') id: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.sync.pullSettlements(id, user);
+  }
   @DefPost(':id/stock-send', { summary: 'Đẩy tồn lên sàn (QT-75)' }) stockSend(
     @Param('id') id: string,
     @Body() dto: StockPushDto,

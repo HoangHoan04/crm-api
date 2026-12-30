@@ -71,6 +71,8 @@ import {
   ProductEntity,
   QuotationEntity,
   QuotationLineEntity,
+  QuotationLinkEntity,
+  QuotationCommentEntity,
   SalesOrderEntity,
   SalesOrderLineEntity,
   BusinessCalendarEntity,
@@ -80,11 +82,30 @@ import {
   TicketPauseEntity,
   TicketCommentEntity,
   UserDeviceEntity,
+  WebPushSubscriptionEntity,
+  PromotionCodeEntity,
+  PromotionEntity,
+  PromotionUseEntity,
+  RecurringOrderEntity,
+  RecurringOrderRunEntity,
+  PurchaseForecastEntity,
+  CalendarAccountEntity,
+  CalendarEventEntity,
+  KbArticleEntity,
+  NpsSurveyEntity,
+  NpsInviteEntity,
+  MembershipTierEntity,
+  CustomerTierLogEntity,
+  InboxChannelEntity,
+  InboxConversationEntity,
+  InboxMessageEntity,
+  ChannelEventEntity,
   NotificationEntity,
   CallCenterSettingEntity,
   CallAgentEntity,
   CallEntity,
   CallRecordingLogEntity,
+  CallScoreEntity,
   CallListEntity,
   CallListItemEntity,
   AutomationScenarioEntity,
@@ -410,3 +431,66 @@ export class OutboxEventRepo extends PrimaryRepo<OutboxEventEntity> {}
 
 @CustomRepository(InboxEventEntity)
 export class InboxEventRepo extends PrimaryRepo<InboxEventEntity> {}
+
+@CustomRepository(WebPushSubscriptionEntity)
+export class WebPushSubscriptionRepo extends PrimaryRepo<WebPushSubscriptionEntity> {}
+
+@CustomRepository(PromotionEntity)
+export class PromotionRepo extends PrimaryRepo<PromotionEntity> {}
+
+@CustomRepository(PromotionCodeEntity)
+export class PromotionCodeRepo extends PrimaryRepo<PromotionCodeEntity> {}
+
+@CustomRepository(PromotionUseEntity)
+export class PromotionUseRepo extends PrimaryRepo<PromotionUseEntity> {}
+
+@CustomRepository(InboxChannelEntity)
+export class InboxChannelRepo extends PrimaryRepo<InboxChannelEntity> {}
+
+@CustomRepository(InboxConversationEntity)
+export class InboxConversationRepo extends PrimaryRepo<InboxConversationEntity> {}
+
+@CustomRepository(InboxMessageEntity)
+export class InboxMessageRepo extends PrimaryRepo<InboxMessageEntity> {}
+
+@CustomRepository(ChannelEventEntity)
+export class ChannelEventRepo extends PrimaryRepo<ChannelEventEntity> {}
+
+@CustomRepository(QuotationLinkEntity)
+export class QuotationLinkRepo extends PrimaryRepo<QuotationLinkEntity> {}
+
+@CustomRepository(QuotationCommentEntity)
+export class QuotationCommentRepo extends PrimaryRepo<QuotationCommentEntity> {}
+
+@CustomRepository(KbArticleEntity)
+export class KbArticleRepo extends PrimaryRepo<KbArticleEntity> {}
+
+@CustomRepository(NpsSurveyEntity)
+export class NpsSurveyRepo extends PrimaryRepo<NpsSurveyEntity> {}
+
+@CustomRepository(NpsInviteEntity)
+export class NpsInviteRepo extends PrimaryRepo<NpsInviteEntity> {}
+
+@CustomRepository(MembershipTierEntity)
+export class MembershipTierRepo extends PrimaryRepo<MembershipTierEntity> {}
+
+@CustomRepository(CustomerTierLogEntity)
+export class CustomerTierLogRepo extends PrimaryRepo<CustomerTierLogEntity> {}
+
+@CustomRepository(CalendarAccountEntity)
+export class CalendarAccountRepo extends PrimaryRepo<CalendarAccountEntity> {}
+
+@CustomRepository(CalendarEventEntity)
+export class CalendarEventRepo extends PrimaryRepo<CalendarEventEntity> {}
+
+@CustomRepository(RecurringOrderEntity)
+export class RecurringOrderRepo extends PrimaryRepo<RecurringOrderEntity> {}
+
+@CustomRepository(RecurringOrderRunEntity)
+export class RecurringOrderRunRepo extends PrimaryRepo<RecurringOrderRunEntity> {}
+
+@CustomRepository(PurchaseForecastEntity)
+export class PurchaseForecastRepo extends PrimaryRepo<PurchaseForecastEntity> {}
+
+@CustomRepository(CallScoreEntity)
+export class CallScoreRepo extends PrimaryRepo<CallScoreEntity> {}

@@ -12,6 +12,8 @@ export interface LineInput {
   taxRate: number;
   floorPrice?: number | null;
   unitCost?: number | null;
+  /** Tiền giảm do khuyến mại, tính sau chiết khấu dòng (K-04). */
+  promoDiscount?: number;
 }
 
 export interface LineResult extends LineInput {
@@ -33,6 +35,7 @@ export interface DocTotals {
   orderDiscountPercent: number;
   orderDiscountAmount: number;
   redeemAmount: number;
+  promotionAmount: number;
   netAmount: number;
   taxAmount: number;
   grandTotal: number;
@@ -57,12 +60,16 @@ export function computeDocument(
     const pct = Number(l.lineDiscountPercent || 0);
     const grossAmount = round2(Number(l.qty) * Number(l.listPrice));
     const lineDiscountAmount = round2((grossAmount * pct) / 100);
+    const promoDiscount = round2(
+      Math.min(Number(l.promoDiscount) || 0, round2(grossAmount - lineDiscountAmount)),
+    );
     return {
       ...l,
+      promoDiscount,
       lineDiscountPercent: pct,
       grossAmount,
       lineDiscountAmount,
-      lineAmount: round2(grossAmount - lineDiscountAmount),
+      lineAmount: round2(grossAmount - lineDiscountAmount - promoDiscount),
     };
   });
   const sumLineAmount = round2(pre.reduce((s, l) => s + l.lineAmount, 0));
@@ -81,7 +88,9 @@ export function computeDocument(
     const netAmount = round2(l.lineAmount - allocatedOrderDiscount);
     const taxAmount = round2((netAmount * Number(l.taxRate)) / 100);
     const effectiveUnitPrice = Number(l.qty) > 0 ? round2(netAmount / Number(l.qty)) : 0;
-    const belowFloor = l.floorPrice != null && effectiveUnitPrice < Number(l.floorPrice);
+    // Khuyến mại đã được duyệt khi lập chương trình nên không tính vào giá sàn của người bán.
+    const soldPrice = Number(l.qty) > 0 ? round2((netAmount + l.promoDiscount) / Number(l.qty)) : 0;
+    const belowFloor = l.floorPrice != null && soldPrice < Number(l.floorPrice);
     return { ...l, allocatedOrderDiscount, netAmount, taxAmount, effectiveUnitPrice, belowFloor };
   });
 
@@ -106,6 +115,7 @@ export function computeDocument(
     orderDiscountPercent: Number(orderDiscountPercent || 0),
     orderDiscountAmount,
     redeemAmount,
+    promotionAmount: round2(lines.reduce((s, l) => s + Number(l.promoDiscount || 0), 0)),
     netAmount,
     taxAmount,
     grandTotal: round2(netAmount + taxAmount),
