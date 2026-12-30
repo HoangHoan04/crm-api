@@ -5,6 +5,7 @@ import { EmployeeEntity } from '../auth/employee.entity';
 import { PrimaryBaseEntity } from '../base.entity';
 import { CatalogBaseEntity } from './catalog.entity';
 import { CustomerEntity } from './customer.entity';
+import { AppliedPromotion } from './promotion.entity';
 import { PriceListEntity } from './price-list.entity';
 import { ProductEntity } from './product.entity';
 
@@ -131,6 +132,12 @@ export class PosSaleEntity extends PrimaryBaseEntity {
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) returnOfId?: string;
   @ApiProperty() @Column(money) subtotal: number;
   @ApiProperty() @Column(money) discountAmount: number;
+  @ApiProperty({ description: 'Khuyến mại đã áp (K-04)' })
+  @Column({ type: 'jsonb', default: [] })
+  promotions: AppliedPromotion[];
+  @ApiProperty({ description: 'Tiền giảm do khuyến mại, trước thuế' })
+  @Column({ type: 'numeric', precision: 18, scale: 2, default: 0 })
+  promotionAmount: number;
   @ApiProperty() @Column(money) vatAmount: number;
   @ApiProperty() @Column(money) grandTotal: number;
   @ApiProperty() @Column({ type: 'jsonb' }) payments: PosPayment[];

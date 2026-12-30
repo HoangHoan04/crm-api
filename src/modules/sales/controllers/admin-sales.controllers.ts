@@ -1,3 +1,4 @@
+import { vnDate } from '~/common/helpers/vn-date';
 import { Body, Param, UseGuards } from '@nestjs/common';
 import {
   CurrentUser,
@@ -41,7 +42,7 @@ import {
 } from '../services/sales-catalog.services';
 import { SalesOrderService } from '../services/sales-order.service';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => vnDate();
 
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @DefController('products')
@@ -300,6 +301,12 @@ export class AdminSalesOrderController {
     @CurrentUser() user: UserDto,
   ) {
     return this.service.create(user, dto);
+  }
+  @DefPost('preview', { summary: 'Tính thử tiền và khuyến mại, không lưu' }) preview(
+    @Body() dto: SaveOrderDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.preview(user, dto);
   }
   @DefPost('pagination') pagination(
     @Body() body: PaginationDto<OrderFilterDto>,

@@ -1,3 +1,4 @@
+import { vnDate } from '~/common/helpers/vn-date';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { LessThanOrEqual } from 'typeorm';
 import { DefTransaction } from '~/common/core/decorator';
@@ -16,7 +17,7 @@ import { SalesLogService } from './sales-log.service';
 /** Trạng thái đơn còn tính vào dư nợ dự kiến (chưa xuất hóa đơn đủ). */
 export const EXPOSURE_STATUSES = ['confirmed', 'in_progress', 'on_hold', 'completed'];
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => vnDate();
 
 @Injectable()
 export class CustomerCreditService {

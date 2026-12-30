@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsDateString,
@@ -183,6 +184,13 @@ export class SaveOrderDto {
   @IsInt()
   @Min(0)
   redeemPoints?: number;
+  @ApiPropertyOptional({ type: [String], description: 'Mã giảm giá khách đưa (K-04)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @IsString({ each: true })
+  @MaxLength(50, { each: true })
+  couponCodes?: string[];
   @ApiPropertyOptional() @IsOptional() @IsString() note?: string;
   @ApiProperty({ type: [OrderLineDto] })
   @IsArray()

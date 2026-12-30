@@ -81,6 +81,9 @@ import {
   TicketCommentEntity,
   UserDeviceEntity,
   WebPushSubscriptionEntity,
+  PromotionCodeEntity,
+  PromotionEntity,
+  PromotionUseEntity,
   NotificationEntity,
   CallCenterSettingEntity,
   CallAgentEntity,
@@ -414,3 +417,12 @@ export class InboxEventRepo extends PrimaryRepo<InboxEventEntity> {}
 
 @CustomRepository(WebPushSubscriptionEntity)
 export class WebPushSubscriptionRepo extends PrimaryRepo<WebPushSubscriptionEntity> {}
+
+@CustomRepository(PromotionEntity)
+export class PromotionRepo extends PrimaryRepo<PromotionEntity> {}
+
+@CustomRepository(PromotionCodeEntity)
+export class PromotionCodeRepo extends PrimaryRepo<PromotionCodeEntity> {}
+
+@CustomRepository(PromotionUseEntity)
+export class PromotionUseRepo extends PrimaryRepo<PromotionUseEntity> {}

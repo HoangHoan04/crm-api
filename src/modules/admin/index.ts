@@ -51,6 +51,8 @@ import { WARRANTY_CONTROLLERS } from '../warranty/controllers/admin-warranty.con
 import { WmsSyncModule } from '../wms-sync';
 import { AdminWmsController } from '../wms-sync/wms.controllers';
 import { RoleModule } from '../role';
+import { PromotionModule } from '../promotion';
+import { AdminPromotionController } from '../promotion/admin-promotion.controller';
 import { SalesModule } from '../sales';
 import { SupportModule } from '../support';
 import { PrivacyModule } from '../privacy';
@@ -84,6 +86,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     AdminNotificationController,
     AdminCustomerMergeController,
     AdminOpportunityController,
+    AdminPromotionController,
     ...SALES_CONTROLLERS,
     ...SUPPORT_CONTROLLERS,
     ...PRIVACY_CONTROLLERS,
@@ -108,6 +111,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     LeadModule,
     OpportunityModule,
     SalesModule,
+    PromotionModule,
     SupportModule,
     NotificationModule,
     WarrantyModule,

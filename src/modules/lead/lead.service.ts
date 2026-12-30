@@ -1,3 +1,4 @@
+import { vnDate } from '~/common/helpers/vn-date';
 import { inScope, scopeOf } from '~/common/helpers/scope.helper';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { IsNull, LessThan, In } from 'typeorm';
@@ -281,7 +282,7 @@ export class LeadService {
   async nurture(user: UserDto, id: string, dto: NurtureLeadDto): Promise<SuccessResponse> {
     const lead = await this.getOrFail(id);
     this.assertTransition(lead, 'nurturing');
-    const today = new Date().toISOString().slice(0, 10);
+    const today = vnDate();
     if (dto.nurtureUntil <= today) {
       throw new BusinessException(this.i18n.commonTranslate('nurture_date_must_be_future'));
     }

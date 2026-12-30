@@ -1,3 +1,4 @@
+import { plainSql, plainText } from '~/common/helpers/plain-text';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { scopeOf } from '~/common/helpers/scope.helper';
 import { vnDate } from '~/common/helpers/vn-date';
@@ -7,16 +8,6 @@ import { ReportService } from '~/modules/report/services/report.service';
 import { UserRepo } from '~/repositories';
 import { buildDatasetQuery, DatasetQuery, DATASETS } from '../dataset.rules';
 import { CoreAccessService } from './core-access.service';
-
-/** Bỏ dấu để tìm "cong ty an phat" ra "Công ty An Phát". */
-const plain = (sql: string) =>
-  `translate(regexp_replace(normalize(lower(${sql}), NFD), '[\u0300-\u036f]', '', 'g'), 'đ', 'd')`;
-const plainText = (v: string) =>
-  v
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd');
 
 interface SearchSource {
   type: string;
@@ -124,7 +115,7 @@ export class CoreInsightService {
         const scoped = s.scoped && ids;
         const rows = await this.em.query(
           `SELECT id, title, sub FROM (${s.sql}) x WHERE ${words
-            .map((_, i) => `${plain('x.hay')} LIKE $${i + 1}`)
+            .map((_, i) => `${plainSql('x.hay')} LIKE $${i + 1}`)
             .join(' AND ')}${scoped ? ` AND x.owner = ANY($${params.length + 1}::uuid[])` : ''}
             ORDER BY x.at DESC LIMIT ${take}`,
           scoped ? [...params, ids] : params,

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsBoolean,
@@ -113,6 +114,20 @@ export class CreatePosSaleDto {
   @IsOptional()
   @IsDateString()
   soldAt?: string;
+  @ApiPropertyOptional({ type: [String], description: 'Mã giảm giá khách đưa (K-04)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @IsString({ each: true })
+  @MaxLength(50, { each: true })
+  couponCodes?: string[];
+  @ApiPropertyOptional({
+    description:
+      'Áp khuyến mại. Máy quầy bán lúc mất mạng không gửi cờ này vì đã thu theo giá thường',
+  })
+  @IsOptional()
+  @IsBoolean()
+  usePromotions?: boolean;
   @ApiPropertyOptional({ description: 'Số điểm đổi thành giảm giá (QT-52)' })
   @IsOptional()
   @IsInt()
@@ -129,6 +144,13 @@ export class QuoteDto {
   @ApiPropertyOptional() @IsOptional() @IsUUID() customerId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() customerPhone?: string;
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) redeemPoints?: number;
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @IsString({ each: true })
+  couponCodes?: string[];
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() usePromotions?: boolean;
 }
 
 export class ReturnLineDto {
