@@ -12,40 +12,41 @@ Phần code của 3 repo (thoho-crm-api, thoho-crm-admin, thoho-crm-mobile) đã
 - [ ] **Xóa tài khoản và dữ liệu thử nghiệm.** Các tài khoản NVKD01, TN01, KT01, CS01, MK01, DPO01, TNG01, TNG02, QLCH01, SAN01, KENH01 đều dùng mật khẩu `123456`. Khách "Công ty TNHH Minh Phát (ví dụ)", các đơn, hóa đơn, phiếu thu, tuyến "Tuyến Q1" là dữ liệu chạy thử. Cách gọn nhất là tạo CSDL mới rồi chạy migration.
 - [ ] **Đặt các khóa bí mật thật** trong `.env` của máy chủ: khóa JWT, mật khẩu PostgreSQL, Redis. Không dùng giá trị trong `.env.example`.
 - [ ] **Chỉ bật lịch tự chạy ở một máy chủ.** Nhắc nợ, nhắc gia hạn hợp đồng, phân nhóm RFM, hết hạn điểm và chụp dự báo chạy ngay trong tiến trình API. Nếu chạy 2 bản API trở lên, đặt các biến dưới đây thành `true` ở các bản còn lại để không tạo việc trùng:
-  `COLLECTION_CRON_DISABLED`, `CONTRACT_CRON_DISABLED`, `RFM_MONTHLY_DISABLED`, `LOYALTY_EXPIRE_DISABLED`, `SLA_MONITOR_DISABLED`, `LEAD_MONITOR_DISABLED`, `AUTOMATION_DISABLED`, `PUSH_DISABLED`, `MARKETPLACE_SYNC_DISABLED`.
-- [ ] **Chạy migration trên CSDL thật:** `yarn migration:run`. Bản mới nhất thêm 2 migration (kết nối sàn, hóa đơn điện tử, giao dịch ngân hàng và quyền cho kế toán, giám đốc). Sao lưu trước khi chạy.
+      `COLLECTION_CRON_DISABLED`, `CONTRACT_CRON_DISABLED`, `RFM_MONTHLY_DISABLED`, `LOYALTY_EXPIRE_DISABLED`, `SLA_MONITOR_DISABLED`, `LEAD_MONITOR_DISABLED`, `AUTOMATION_DISABLED`, `PUSH_DISABLED`, `MARKETPLACE_SYNC_DISABLED`.
+- [ ] **Chạy migration trên CSDL thật:** `yarn migration:run`. Mỗi lần cập nhật bản mới đều phải chạy lại lệnh này. Sao lưu trước khi chạy.
 - [ ] **Bật HTTPS** cho API và trang quản trị; giới hạn CORS đúng tên miền trang quản trị.
 - [ ] **Sao lưu CSDL hằng ngày** và thử khôi phục một lần.
 - [ ] **Theo dõi lỗi và nhật ký** (ví dụ Sentry, Grafana/Loki), cảnh báo khi API ngừng.
 
 ## 2. Biến môi trường cần đặt
 
-| Biến | Ý nghĩa | Mặc định |
-|---|---|---|
-| `CREDIT_OVERDUE_HOLD_DAYS` | Khách có nợ quá hạn hơn số ngày này thì đơn mới bị tạm giữ | 30 |
-| `UPLOAD_DIR` | Thư mục lưu ảnh check-in, tệp đính kèm | `uploads` |
-| `UPLOAD_MAX_MB` | Dung lượng tối đa một tệp | 10 |
-| `PUBLIC_BASE_URL` | Địa chỉ công khai của API, dùng để tạo đường dẫn ảnh | `http://localhost:4041` |
-| `SUPPORT_MANAGER_EMAIL` | Email nhận cảnh báo phiếu quá hạn | trống |
-| `TICKET_REOPEN_DAYS` | Số ngày khách được mở lại phiếu | 7 |
-| `LEAD_FIRST_CONTACT_HOURS`, `LEAD_RECALL_HOURS` | Hạn liên hệ lần đầu; quá thêm bao lâu thì thu hồi và chia lại | 24, 24 |
-| `OPPORTUNITY_STALE_DAYS`, `OPPORTUNITY_POOL_GRACE_DAYS` | Cơ hội bỏ quên bao nhiêu ngày thì nhắc; thêm bao nhiêu ngày thì vào bể chung | 30, 7 |
-| `SMTP_HOST`, `EMAIL_VALIDATE_ACCOUNT`, `EMAIL_VALIDATE_PASSWORD`, `EMAIL_FROM` | Gửi email thật | trống |
-| `SMS_GATEWAY_URL`, `SMS_GATEWAY_TOKEN`, `ZALO_GATEWAY_URL`, `ZALO_GATEWAY_TOKEN` | Cổng gửi SMS, Zalo | trống |
-| `CALL_GATEWAY_URL`, `CALL_GATEWAY_TOKEN`, `CALL_WEBHOOK_SECRET` | Tổng đài | trống |
-| `EXPO_ACCESS_TOKEN` | Chỉ cần khi bật bảo mật thông báo đẩy ở tài khoản Expo | trống |
-| `INTEGRATION_SECRET` | Khóa mã hóa mã truy cập của sàn. Đặt chuỗi ngẫu nhiên dài, đổi khóa thì phải kết nối lại mọi gian hàng | dùng `KEY_SECRET` |
-| `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY` | Ứng dụng Shopee | trống |
-| `LAZADA_APP_KEY`, `LAZADA_APP_SECRET` | Ứng dụng Lazada | trống |
-| `TIKTOK_APP_KEY`, `TIKTOK_APP_SECRET`, `TIKTOK_SERVICE_ID` | Ứng dụng TikTok Shop | trống |
-| `EINVOICE_PROVIDER` và `EINVOICE_VIETTEL_*` hoặc `EINVOICE_GATEWAY_*` | Hóa đơn điện tử | trống |
-| `EINVOICE_ZERO_VAT_CODE` | Cách gửi thuế suất 0: `0`, `-2` (không chịu thuế), `-1` (không kê khai) | 0 |
-| `WMS_API_URL`, `WMS_SECRET` | Nối Kho vận | trống |
-| `SEPAY_WEBHOOK_SECRET` hoặc `SEPAY_API_KEY` | Nhận giao dịch ngân hàng từ SePay | trống |
-| `ACC_RECEIVABLE`, `ACC_REVENUE`, `ACC_RETURNS`, `ACC_VAT_OUT`, `ACC_CASH`, `ACC_BANK` | Tài khoản khi xuất bút toán | 131, 5111, 5212, 33311, 1111, 1121 |
-| `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Lưu tệp trên S3 hoặc MinIO | trống |
-| `EXPO_PUBLIC_API_URL` (thoho-crm-mobile) | Địa chỉ API cho app | `http://localhost:4041` |
-| `VITE_API_BASE_URL` (thoho-crm-admin) | Địa chỉ API cho trang quản trị | |
+| Biến                                                                                  | Ý nghĩa                                                                                                                                    | Mặc định                           |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| `CREDIT_OVERDUE_HOLD_DAYS`                                                            | Khách có nợ quá hạn hơn số ngày này thì đơn mới bị tạm giữ                                                                                 | 30                                 |
+| `UPLOAD_DIR`                                                                          | Thư mục lưu ảnh check-in, tệp đính kèm                                                                                                     | `uploads`                          |
+| `UPLOAD_MAX_MB`                                                                       | Dung lượng tối đa một tệp                                                                                                                  | 10                                 |
+| `PUBLIC_BASE_URL`                                                                     | Địa chỉ công khai của API, dùng để tạo đường dẫn ảnh                                                                                       | `http://localhost:4041`            |
+| `SUPPORT_MANAGER_EMAIL`                                                               | Email nhận cảnh báo phiếu quá hạn                                                                                                          | trống                              |
+| `TICKET_REOPEN_DAYS`                                                                  | Số ngày khách được mở lại phiếu                                                                                                            | 7                                  |
+| `LEAD_FIRST_CONTACT_HOURS`, `LEAD_RECALL_HOURS`                                       | Hạn liên hệ lần đầu; quá thêm bao lâu thì thu hồi và chia lại                                                                              | 24, 24                             |
+| `OPPORTUNITY_STALE_DAYS`, `OPPORTUNITY_POOL_GRACE_DAYS`                               | Cơ hội bỏ quên bao nhiêu ngày thì nhắc; thêm bao nhiêu ngày thì vào bể chung                                                               | 30, 7                              |
+| `SMTP_HOST`, `EMAIL_VALIDATE_ACCOUNT`, `EMAIL_VALIDATE_PASSWORD`, `EMAIL_FROM`        | Gửi email thật                                                                                                                             | trống                              |
+| `SMS_GATEWAY_URL`, `SMS_GATEWAY_TOKEN`, `ZALO_GATEWAY_URL`, `ZALO_GATEWAY_TOKEN`      | Cổng gửi SMS, Zalo                                                                                                                         | trống                              |
+| `CALL_GATEWAY_URL`, `CALL_GATEWAY_TOKEN`, `CALL_WEBHOOK_SECRET`                       | Tổng đài                                                                                                                                   | trống                              |
+| `EXPO_ACCESS_TOKEN`                                                                   | Chỉ cần khi bật bảo mật thông báo đẩy ở tài khoản Expo                                                                                     | trống                              |
+| `INTEGRATION_SECRET`                                                                  | Khóa mã hóa mã truy cập của sàn. Đặt chuỗi ngẫu nhiên dài, đổi khóa thì phải kết nối lại mọi gian hàng                                     | dùng `KEY_SECRET`                  |
+| `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`                                             | Ứng dụng Shopee                                                                                                                            | trống                              |
+| `LAZADA_APP_KEY`, `LAZADA_APP_SECRET`                                                 | Ứng dụng Lazada                                                                                                                            | trống                              |
+| `TIKTOK_APP_KEY`, `TIKTOK_APP_SECRET`, `TIKTOK_SERVICE_ID`                            | Ứng dụng TikTok Shop                                                                                                                       | trống                              |
+| `EINVOICE_PROVIDER` và `EINVOICE_VIETTEL_*` hoặc `EINVOICE_GATEWAY_*`                 | Hóa đơn điện tử                                                                                                                            | trống                              |
+| `EINVOICE_ZERO_VAT_CODE`                                                              | Cách gửi thuế suất 0: `0`, `-2` (không chịu thuế), `-1` (không kê khai)                                                                    | 0                                  |
+| `WMS_API_URL`, `WMS_SECRET`                                                           | Nối Kho vận                                                                                                                                | trống                              |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`                              | Thông báo trình duyệt cho trang quản trị. Tạo khóa bằng `npx web-push generate-vapid-keys`, `VAPID_SUBJECT` là `mailto:` email của công ty | trống                              |
+| `SEPAY_WEBHOOK_SECRET` hoặc `SEPAY_API_KEY`                                           | Nhận giao dịch ngân hàng từ SePay                                                                                                          | trống                              |
+| `ACC_RECEIVABLE`, `ACC_REVENUE`, `ACC_RETURNS`, `ACC_VAT_OUT`, `ACC_CASH`, `ACC_BANK` | Tài khoản khi xuất bút toán                                                                                                                | 131, 5111, 5212, 33311, 1111, 1121 |
+| `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`             | Lưu tệp trên S3 hoặc MinIO                                                                                                                 | trống                              |
+| `EXPO_PUBLIC_API_URL` (thoho-crm-mobile)                                              | Địa chỉ API cho app                                                                                                                        | `http://localhost:4041`            |
+| `VITE_API_BASE_URL` (thoho-crm-admin)                                                 | Địa chỉ API cho trang quản trị                                                                                                             |                                    |
 
 ## 3. Kết nối với hệ thống bên ngoài (cần hợp đồng hoặc tài khoản)
 
@@ -55,10 +56,13 @@ Code đã viết xong cho mọi mục dưới đây trừ Chấm công, điền 
 - [ ] **SMS thương hiệu, Zalo ZNS:** đăng ký tên thương hiệu và mẫu tin với nhà cung cấp. Hệ thống gửi POST `{ to, content, reference }` kèm `Authorization: Bearer <token>`, chờ trả `{ id }`. Nhà cung cấp dùng định dạng khác thì cần một dịch vụ trung gian nhỏ hoặc sửa `message-provider.service.ts`.
 - [ ] **Tổng đài:** thuê đầu số và máy lẻ. Lệnh gọi ra là POST `{ extension, to, reference }` tới `CALL_GATEWAY_URL`. Yêu cầu nhà cung cấp gửi sự kiện về `https://<api>/api/public/calls/events`, kèm header `x-webhook-secret` bằng `CALL_WEBHOOK_SECRET`. Mỗi sự kiện là JSON `{ callId, event, direction, phone, extension, at, recordingUrl }`, với `event` là `ringing`, `answered`, `ended` hoặc `recording`. Chưa có tổng đài thì màn Bàn gọi vẫn tra số và ghi cuộc gọi bằng tay được.
 - [ ] **Hóa đơn điện tử, dùng Viettel S-Invoice:** xin tài khoản API, mẫu số và ký hiệu hóa đơn. Đặt `EINVOICE_PROVIDER=viettel` và các biến `EINVOICE_VIETTEL_*`. Phát hành thử trên môi trường thử của họ (đổi `EINVOICE_VIETTEL_URL`) và để kế toán xem bản PDF trước khi chạy thật, vì hóa đơn đã phát hành không xóa được.
+- [ ] **Hóa đơn điều chỉnh, thay thế qua Viettel:** thử đủ bốn loại (giảm, tăng, sửa thông tin, thay thế) trên môi trường thử, xem PDF trước. Dấu của số tiền khi điều chỉnh giảm và câu dẫn tới hóa đơn gốc viết theo tài liệu công khai, chưa thử với Viettel thật.
 - [ ] **Hóa đơn điện tử, dùng nhà cung cấp khác (VNPT, MISA, BKAV…):** cần một dịch vụ trung gian nhỏ, định dạng ghi trong `src/modules/finance/einvoice.provider.ts`. Đặt `EINVOICE_PROVIDER=gateway`, `EINVOICE_GATEWAY_URL`. Chưa nối thì kế toán vẫn ghi số bằng tay như trước.
 - [ ] **Kho vận (WMS):** đặt `WMS_API_URL`, `WMS_SECRET` ở CRM và `Integration__Crm__BaseUrl`, `Integration__Crm__Secret` ở Kho vận, hai chuỗi bí mật giống nhau. Khai cùng một mã cho hàng đã có ở cả hai bên trước khi nối, vì hàng được ghép theo mã. Bên Kho vận chọn kho xuất cho đơn CRM rồi bấm Đồng bộ lại toàn bộ, bên CRM bấm Gửi toàn bộ khách ở trang Nối Kho vận. Khai mã kho cho từng quầy bán. Đơn xác nhận trước lúc nối vẫn ghi giao bằng tay cho xong.
 - [ ] **Kế toán:** vào Thu tiền › Xuất bút toán để lấy tệp Excel. Nếu phần mềm của công ty đòi đúng thứ tự cột riêng thì cần mẫu nhập của họ để sửa code.
 - [ ] **Ngân hàng, tự động:** đăng ký SePay và nối tài khoản ngân hàng, tạo webhook gọi về `https://<api>/api/public/bank/sepay`, chọn xác thực bằng chữ ký rồi đặt khóa vào `SEPAY_WEBHOOK_SECRET` (hoặc khóa API vào `SEPAY_API_KEY`).
+- [ ] **Mã VietQR:** vào Tài chính & công nợ › Hóa đơn › Tài khoản VietQR, khai tài khoản nhận tiền, rồi quét thử bằng app ngân hàng và kiểm tra tên người nhận. Muốn tự lập phiếu thu thì nối SePay ở mục trên và bật ô tương ứng.
+- [ ] **Thông báo trình duyệt:** tạo khóa VAPID (mục 2), trang quản trị phải chạy HTTPS. Mỗi người bấm chuông rồi bật thông báo trên máy của mình.
 - [ ] **Ngân hàng, nhập tay:** không cần đăng ký gì. Tải sao kê .xlsx hoặc .csv rồi nhập ở Tài chính & công nợ › Giao dịch ngân hàng. Thử một tệp thật của từng ngân hàng, vì mỗi nơi đặt tên cột một kiểu.
 - [ ] **Shopee, Lazada, TikTok Shop:** đăng ký tài khoản nhà phát triển và tạo ứng dụng loại quản lý đơn và sản phẩm: [Shopee](https://open.shopee.com), [Lazada](https://open.lazada.com), [TikTok Shop](https://partner.tiktokshop.com). Khai địa chỉ nhận kết quả là `https://<api>/api/public/marketplace/callback`, đặt mã ứng dụng vào biến môi trường, rồi vào Kênh bán › Gian hàng sàn, mở gian hàng và bấm Kết nối.
 - [ ] **Tiki:** lấy Client ID, Client Secret của gian hàng ở [Tiki Open](https://open.tiki.vn), nhập thẳng ở trang chi tiết gian hàng. Muốn đẩy tồn thì điền thêm mã kho của Tiki.
@@ -94,6 +98,7 @@ Code đã viết xong cho mọi mục dưới đây trừ Chấm công, điền 
 - [ ] **Quy định chống tin rác:** giờ gửi quảng cáo, số tin mỗi ngày, cách từ chối nhận tin.
 - [ ] **Kế toán trưởng:** thời điểm lập hóa đơn (code đang lập đề nghị khi giao hàng, như tài liệu nghiệp vụ), cách xử lý hóa đơn điều chỉnh giảm khi trả hàng, cách tính hoa hồng trên tiền thu trước thuế.
 - [ ] **Kế toán trưởng, phần mới:** các tài khoản trong tệp bút toán có đúng chế độ kế toán của công ty không; hàng thuế suất 0 gửi hóa đơn điện tử theo cách nào (`EINVOICE_ZERO_VAT_CODE`); bán tại quầy và đơn sàn đang không nằm trong tệp bút toán, cần hạch toán ra sao.
+- [ ] **Kế toán trưởng, hóa đơn sai sót:** xác nhận khi nào dùng điều chỉnh, khi nào dùng thay thế, và cách hạch toán hóa đơn điều chỉnh giảm (code đang ghi giảm thẳng tài khoản doanh thu; riêng trả hàng dùng tài khoản hàng bán bị trả lại).
 - [ ] **Ghi âm cuộc gọi:** luật sư duyệt câu báo ghi âm và thời hạn lưu.
 - [ ] **Thông báo cho nhân viên đi tuyến bằng văn bản** rằng app lấy vị trí khi họ bấm check-in, chỉ trong giờ làm việc (QT-44).
 
@@ -104,8 +109,6 @@ Code đã viết xong cho mọi mục dưới đây trừ Chấm công, điền 
 - Chưa nối Kho vận thì tồn đẩy lên sàn nhập tay và lãi gộp dùng giá vốn trên danh mục hàng.
 - Báo giá vẫn tính lãi theo giá vốn chuẩn nhập ở CRM; giá vốn thật chỉ có sau khi xuất kho.
 - Kho vận đảo phiếu xuất sau khi đã phát hành hóa đơn điện tử: CRM báo cho kế toán, việc sửa hóa đơn làm bằng tay.
-- Hóa đơn điều chỉnh, thay thế làm trên trang của nhà cung cấp rồi ghi số vào CRM.
-- Trang quản trị nhận thông báo bằng chuông trong trang (tự làm mới), chưa có thông báo của trình duyệt.
 
 ## 7. Cài app lên điện thoại
 

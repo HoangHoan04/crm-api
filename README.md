@@ -41,7 +41,6 @@ Mã trong code và tài liệu (NV-xx, QT-xx) trỏ về đúng mục trong tài
 
 ### Chưa có
 
-- Phát hành hóa đơn điều chỉnh, thay thế: làm trên trang của nhà cung cấp rồi ghi số vào CRM.
 - Email, SMS, Zalo, tổng đài chỉ hoạt động khi đã cấu hình cổng gửi. Chưa cấu hình thì chỉ ghi nhật ký.
 
 > Việc cần làm tay trước khi chạy thật: xem [VIEC_CAN_LAM_TAY.md](VIEC_CAN_LAM_TAY.md).
@@ -223,6 +222,8 @@ Lần nối đầu: ở Kho vận chọn kho xuất cho đơn CRM và bấm Đ�
 | --------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Hợp đồng        | `/contracts`                                                                     | Tạo từ báo giá đã chấp nhận hoặc nhập tay; `review`, `sign`, `terminate`, `renew`; ký xong không sửa                                                                          |
 | Hóa đơn         | `/invoices`                                                                      | Giao hàng tự sinh đề nghị; `:id/issue` ghi số + ký hiệu (không trùng), tính hạn theo điều khoản, tự gắn tiền cọc; `aging`, `statement/:customerId`, `notes`, `collection-run` |
+| Sai sót hóa đơn | `/invoices/:id/adjust`                                                           | Điều chỉnh tăng, giảm, thông tin hoặc thay thế; công nợ chỉ đổi khi hóa đơn mới có số; thay thế thì chuyển tiền đã thu sang                                                   |
+| Mã VietQR       | `/invoices/qr/*`                                                                 | Tài khoản nhận tiền, mã cho hóa đơn và đơn; SePay báo đúng mã thì tự lập phiếu thu nếu đã bật                                                                                 |
 | Phiếu thu       | `/payments`                                                                      | Gắn vào từng hóa đơn (QT-39), phần dư là trả trước; tiền cọc gắn `salesOrderId`; `allocate`, `cancel`                                                                         |
 | Trả hàng        | `/sales-returns`                                                                 | Không vượt số đã giao (QT-38), giá trả = giá thực bán (QT-37); `approve` (không tự duyệt), `receive`, `complete` → hóa đơn giảm                                               |
 | Hóa đơn điện tử | `/invoices/einvoice/config`, `/invoices/:id/einvoice/publish`, `preview`, `file` | Chưa rõ kết quả lần trước thì tra với nhà cung cấp trước khi gửi lại, để không phát hành hai lần                                                                              |
