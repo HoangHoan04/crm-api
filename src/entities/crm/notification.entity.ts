@@ -43,6 +43,9 @@ export class NotificationEntity extends PrimaryBaseEntity {
   @ApiPropertyOptional() @Column({ type: 'varchar', length: 30, nullable: true }) refType?: string;
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) refId?: string;
   @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) readAt?: Date;
+  @ApiPropertyOptional({ description: 'Đã chuyển sang hộp thông báo của Core' })
+  @Column({ type: 'timestamptz', nullable: true })
+  coreSentAt?: Date | null;
   @ApiProperty({ enum: ['pending', 'sent', 'no_device', 'failed'] })
   @Column({ type: 'varchar', length: 20, default: 'pending' })
   pushStatus: string;

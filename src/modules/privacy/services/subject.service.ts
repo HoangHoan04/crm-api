@@ -116,6 +116,7 @@ export class SubjectService {
     if (s.type === 'lead') {
       await this.leads.update(s.id, {
         ...wipe,
+        customData: null,
         fullName: ANONYMIZED,
         companyName: null,
         taxCode: null,
@@ -129,6 +130,7 @@ export class SubjectService {
       if (s.customerType === 'individual') {
         await this.customers.update(s.id, {
           ...wipe,
+          customData: null,
           name: ANONYMIZED,
           address: null,
           taxCode: null,
@@ -145,6 +147,7 @@ export class SubjectService {
       for (const l of ls)
         await this.leads.update(l.id, {
           ...wipe,
+          customData: null,
           fullName: ANONYMIZED,
           companyName: null,
           need: null,

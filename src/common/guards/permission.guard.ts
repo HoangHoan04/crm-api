@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import { DATA_SOURCE } from '~/common/constants/typeorm';
@@ -12,6 +13,8 @@ import {
   canPortalUserAccess,
   mergeRolePermissions,
 } from '~/common/helpers/permission.helper';
+import { inScope } from '~/common/helpers/scope.helper';
+import { writeScopeTarget } from '~/common/helpers/write-scope.helper';
 import { RoleEntity } from '~/entities/auth/role.entity';
 import { UserRoleEntity } from '~/entities/auth/user-roles.entity';
 
@@ -34,6 +37,12 @@ export class PermissionGuard implements CanActivate {
     const profile = await this.loadUserPermissionProfile(user.id);
 
     if (canAccessApiPath(requestPath, profile, false)) {
+      const target = writeScopeTarget(request.method, requestPath);
+      if (target) {
+        const [row] = await this.dataSource.query(target.sql, [target.id]);
+        if (row && !(await inScope(this.dataSource.manager, user, row.owner)))
+          throw new NotFoundException('Không tìm thấy hồ sơ trong phạm vi của bạn');
+      }
       return true;
     }
 

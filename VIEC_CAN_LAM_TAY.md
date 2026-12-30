@@ -68,6 +68,7 @@ Code đã viết xong cho mọi mục dưới đây trừ Chấm công, điền 
 - [ ] **Tiki:** lấy Client ID, Client Secret của gian hàng ở [Tiki Open](https://open.tiki.vn), nhập thẳng ở trang chi tiết gian hàng. Muốn đẩy tồn thì điền thêm mã kho của Tiki.
 - [ ] **Sau khi kết nối mỗi sàn:** kéo thử, đối chiếu vài đơn (số lượng, giá, giảm giá, trạng thái) với trang người bán; đẩy tồn thử một mã rồi mới làm hàng loạt. Tiền sàn trả vẫn nhập tệp ở Đối soát sàn.
 - [ ] **Lưu ảnh:** mặc định lưu trên đĩa máy chủ API. Khi chạy nhiều máy chủ hoặc dùng container, tạo kho S3 hoặc MinIO rồi đặt các biến `S3_*`. Ảnh cũ trên đĩa vẫn xem được chừng nào còn thư mục cũ.
+- [ ] **Nối Core Platform (tùy chọn):** ở Core tạo ứng dụng cho CRM, khai địa chỉ quay về `<địa chỉ API CRM>/api/auth/core/callback`, rồi đặt `CORE_URL`, `CORE_CLIENT_ID`, `CORE_CLIENT_SECRET`, `CORE_REDIRECT_URI`, `ADMIN_WEB_URL` cho crm-api. Nối xong thì đăng nhập bằng tài khoản Core, việc chờ duyệt và thông báo hiện ở Core, trường tùy chỉnh và mẫu in khai ở Core. Bỏ trống thì CRM chạy như cũ. Tài khoản do Core tạo chưa có mật khẩu riêng nên chưa vào được app điện thoại; quản trị đặt mật khẩu cho người cần dùng app.
 - [ ] **Chấm công (HRM):** nếu muốn lấy check-in đi tuyến làm công, cần nối với hệ thống nhân sự.
 
 ## 4. Dữ liệu danh mục công ty phải nhập

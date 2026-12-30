@@ -9,6 +9,8 @@ import { REPORT_CONTROLLERS } from '../report/controllers/admin-report.controlle
 import { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ChildModule } from '~/common/core/decorator';
 import { PermissionModule } from '~/common/guards';
+import { CoreExtModule } from '../core-ext';
+import { CORE_EXT_CONTROLLERS } from '../core-ext/core-ext.controllers';
 import { ActionLogModule } from '../action-log';
 import { AdminActionLogController } from '../action-log/action-log.controller';
 import { AppSettingModule } from '../app-setting';
@@ -90,6 +92,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     ...PERFORMANCE_CONTROLLERS,
     ...ENGAGEMENT_CONTROLLERS,
     ...REPORT_CONTROLLERS,
+    ...CORE_EXT_CONTROLLERS,
   ],
   imports: [
     PermissionModule,
@@ -117,6 +120,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     EngagementModule,
     ReportModule,
     WmsSyncModule,
+    CoreExtModule,
   ],
   exports: [],
 })

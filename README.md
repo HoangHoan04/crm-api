@@ -262,6 +262,19 @@ Lần nối đầu: ở Kho vận chọn kho xuất cho đơn CRM và bấm Đ�
 - Chiến dịch có ngân sách phải được giám đốc duyệt (không tự duyệt) trước khi chạy; ghi chi phí thực tế.
 - Nhân viên mới nhận mật khẩu tạm ngẫu nhiên, đăng nhập lần đầu phải đổi (`mustChangePassword`); mật khẩu mới tối thiểu 8 ký tự gồm chữ và số.
 
+### Nối Core Platform
+
+Bật khi có `CORE_URL`, `CORE_CLIENT_ID`, `CORE_CLIENT_SECRET`. Bỏ trống thì không đường dẫn nào dưới đây hoạt động.
+
+| Đường dẫn | Dùng để |
+| --- | --- |
+| `/api/auth/core/*` | Đăng nhập một lần qua Core |
+| `/api/core/v1/users/sync`, `/privacy/*` | Core đồng bộ, khóa tài khoản; tìm, hạn chế, xóa dữ liệu cá nhân |
+| `/api/core/v1/approvals` | Báo giá, đơn giữ, trả hàng, gộp hồ sơ, chiến dịch chờ duyệt |
+| `/api/core/v1/search`, `/metrics`, `/datasets` | Tìm kiếm chung, chỉ số, dữ liệu báo cáo, theo đúng phạm vi của người gọi |
+| `/api/admin/{customers,leads,opportunities}/:id/custom-fields` | Trường tùy chỉnh khai ở Core |
+| `/api/admin/{quotations,sales-orders}/:id/print` | Bản in theo mẫu ở Core |
+
 ### Các nhóm khác
 
 | Nhóm                | Đường dẫn                                                                                                      | Ghi chú                                                                      |
