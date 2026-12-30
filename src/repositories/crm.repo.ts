@@ -86,6 +86,8 @@ import {
   PromotionCodeEntity,
   PromotionEntity,
   PromotionUseEntity,
+  CalendarAccountEntity,
+  CalendarEventEntity,
   KbArticleEntity,
   NpsSurveyEntity,
   NpsInviteEntity,
@@ -470,3 +472,9 @@ export class MembershipTierRepo extends PrimaryRepo<MembershipTierEntity> {}
 
 @CustomRepository(CustomerTierLogEntity)
 export class CustomerTierLogRepo extends PrimaryRepo<CustomerTierLogEntity> {}
+
+@CustomRepository(CalendarAccountEntity)
+export class CalendarAccountRepo extends PrimaryRepo<CalendarAccountEntity> {}
+
+@CustomRepository(CalendarEventEntity)
+export class CalendarEventRepo extends PrimaryRepo<CalendarEventEntity> {}

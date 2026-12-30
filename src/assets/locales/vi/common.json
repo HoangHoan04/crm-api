@@ -436,5 +436,11 @@
   "tier_not_found": "Không tìm thấy hạng",
   "membership_off": "Chương trình hạng thành viên đang tắt",
   "tier_reviewed": "Đã xét xong: {up} khách lên hạng, {down} khách xuống hạng",
-  "promo_low_tier": "Chỉ dành cho khách hạng cao hơn"
+  "promo_low_tier": "Chỉ dành cho khách hạng cao hơn",
+  "calendar_bad_state": "Yêu cầu nối lịch không hợp lệ hoặc đã quá 15 phút, hãy bấm nối lại",
+  "calendar_leaving": "Lịch cũ đang được dọn, hãy thử lại sau vài phút",
+  "calendar_other_connected": "Bạn đang nối một lịch khác, hãy ngắt lịch đó trước",
+  "calendar_connected": "Đã nối lịch",
+  "calendar_not_connected": "Bạn chưa nối lịch nào",
+  "calendar_disconnected": "Đã ngắt lịch, các hẹn sắp tới do CRM tạo sẽ được dọn trong ít phút"
 }
