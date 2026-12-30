@@ -200,6 +200,7 @@ export class ConnectShopDto {
 export class UpdateConnectionDto {
   @ApiProperty() @IsBoolean() autoPull: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() autoPushStock?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() autoSettle?: boolean;
 }
 
 export class StockItemDto {

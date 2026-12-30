@@ -8,6 +8,7 @@ import { MarketplaceConnectionEntity, MarketplaceShopEntity } from '~/entities';
 import {
   MarketplaceConnectionRepo,
   MarketplaceItemMapRepo,
+  MarketplaceSettlementRepo,
   MarketplaceShopRepo,
 } from '~/repositories';
 import { stockToPush } from '../channel.rules';
@@ -15,11 +16,15 @@ import { ConnectorError, CONNECTORS, ShopCredentials } from '../connectors';
 import { readState, signState } from '../connect-state';
 import { wmsEnabled } from '../../wms/wms.rules';
 import { StockPushDto, UpdateConnectionDto } from '../dto';
+import { NotificationService } from '../../notification/services/notification.service';
 import { MarketplaceService } from './marketplace.service';
 
 const MIN = 60_000;
 const DAY = 86_400_000;
 const FIRST_PULL_DAYS = 7;
+/** Kỳ trả tiền dài nhất 14 ngày và có thể trả chậm, nên mỗi lượt đọc lùi 30 ngày trước lượt trước. */
+const SETTLE_BACK_DAYS = 30;
+const SETTLE_MAX_DAYS = 90;
 /** Đọc lùi lại một đoạn để không sót đơn đổi đúng lúc lượt trước đang chạy. */
 const OVERLAP = 10 * MIN;
 const SYSTEM = { id: SYSTEM_USER_ID, name: 'Hệ thống', code: 'SYSTEM' } as unknown as UserDto;
@@ -37,6 +42,8 @@ export class MarketplaceSyncService {
     private readonly maps: MarketplaceItemMapRepo,
     private readonly connections: MarketplaceConnectionRepo,
     private readonly marketplace: MarketplaceService,
+    private readonly settlements: MarketplaceSettlementRepo,
+    private readonly notices: NotificationService,
   ) {}
 
   private async shop(id: string) {
@@ -74,6 +81,10 @@ export class MarketplaceSyncService {
         externalShopId: c?.externalShopId ?? null,
         autoPull: c?.autoPull ?? null,
         autoPushStock: c?.autoPushStock ?? null,
+        canSettle: !!k.fetchSettlements,
+        autoSettle: c?.autoSettle ?? null,
+        lastSettleAt: c?.lastSettleAt ?? null,
+        settleError: c?.settleError ?? null,
         lastStockPushAt: c?.lastStockPushAt ?? null,
         wmsEnabled: wmsEnabled(),
         pulledUntil: c?.pulledUntil ?? null,
@@ -153,6 +164,7 @@ export class MarketplaceSyncService {
     await this.connections.update(c.id, {
       autoPull: dto.autoPull,
       autoPushStock: dto.autoPushStock ?? c.autoPushStock,
+      autoSettle: dto.autoSettle ?? c.autoSettle,
       updatedBy: user.id,
     });
     return { message: 'Đã lưu' };
@@ -278,6 +290,94 @@ export class MarketplaceSyncService {
       await this.pull(c.shopId).catch(e =>
         this.logger.warn(`Kéo đơn gian hàng ${c.shopId}: ${e?.message}`),
       );
+  }
+
+  // ---------- Bảng sàn trả tiền (K-18) ----------
+
+  /** Mã kỳ cố định nên đọc chồng khoảng cũ không ghi trùng; kỳ nào lỗi thì lượt sau đọc lại. */
+  async pullSettlements(shopId: string, user: UserDto = SYSTEM) {
+    const s = await this.shop(shopId);
+    const c = await this.connected(shopId);
+    const k = CONNECTORS[s.platform];
+    if (!k.fetchSettlements)
+      throw new BusinessException('Sàn này không cho lấy bảng trả tiền tự động, hãy nhập tay');
+    const key = `settle:${shopId}`;
+    if (this.pulling.has(key)) throw new BusinessException('Đang lấy bảng trả tiền của gian hàng');
+    this.pulling.add(key);
+    try {
+      const now = Date.now();
+      // Đơn trước ngày kết nối không có trong CRM, lấy về chỉ tạo dòng lệch giả.
+      const from = new Date(
+        Math.max(
+          new Date(c.createdDate).getTime(),
+          (c.lastSettleAt ? new Date(c.lastSettleAt).getTime() : now) - SETTLE_BACK_DAYS * DAY,
+          now - SETTLE_MAX_DAYS * DAY,
+        ),
+      );
+      const known = new Set(
+        (
+          await this.settlements.find({
+            where: { shopId, isDeleted: false },
+            select: { settlementNo: true },
+          })
+        ).map(x => x.settlementNo),
+      );
+      const periods = await this.guard(() =>
+        this.withAccess(s, c, cred => k.fetchSettlements!(cred, from, known)),
+      );
+      let created = 0,
+        mismatch = 0;
+      const errors: string[] = [];
+      for (const p of periods) {
+        try {
+          const r = await this.marketplace.importSettlement(user, { shopId, ...p });
+          created++;
+          mismatch += p.lines.length - (r.data.result.matched ?? 0);
+        } catch (e: any) {
+          errors.push(`${p.settlementNo}: ${e?.message ?? e}`);
+        }
+      }
+      await this.connections.update(c.id, {
+        settleError: errors.length ? errors[0].slice(0, 500) : null,
+        ...(errors.length ? {} : { lastSettleAt: new Date(now) }),
+      });
+      if (mismatch)
+        await this.notices.toRoles(['NV_SAN_TMDT', 'GIAM_DOC'], {
+          kind: 'system',
+          title: `${s.name}: ${mismatch} đơn lệch khi sàn trả tiền`,
+          body: `CRM vừa lấy ${created} kỳ trả tiền. Mở phần đối soát sàn để xem từng đơn.`,
+          refType: 'marketplace_settlement',
+        });
+      return {
+        message: errors.length
+          ? `Đã lấy ${created} kỳ, ${errors.length} kỳ lỗi`
+          : created
+            ? `Đã lấy ${created} kỳ trả tiền, ${mismatch} đơn lệch`
+            : 'Chưa có kỳ trả tiền mới',
+        data: { created, mismatch, errors: errors.slice(0, 20) },
+      };
+    } catch (e: any) {
+      if (e instanceof BusinessException)
+        await this.connections.update(c.id, { settleError: e.message.slice(0, 500) });
+      throw e;
+    } finally {
+      this.pulling.delete(key);
+    }
+  }
+
+  @Cron('0 20 6 * * *', { timeZone: 'Asia/Ho_Chi_Minh' })
+  async pullAllSettlements() {
+    if (process.env.MARKETPLACE_SYNC_DISABLED === 'true' || !secretReady()) return;
+    const rows = await this.connections.find({
+      where: { autoSettle: true, status: 'connected', isDeleted: false },
+    });
+    for (const c of rows) {
+      const s = await this.shops.findOne({ where: { id: c.shopId, isDeleted: false } });
+      if (!s || !CONNECTORS[s.platform].fetchSettlements) continue;
+      await this.pullSettlements(c.shopId).catch(e =>
+        this.logger.warn(`Bảng trả tiền gian hàng ${c.shopId}: ${e?.message}`),
+      );
+    }
   }
 
   // ---------- Đẩy tồn ----------

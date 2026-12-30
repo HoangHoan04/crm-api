@@ -1,4 +1,5 @@
 import { call, chunk, env, hmac, idOf, missing, num, pushEach, r2 } from './shared';
+import { lazadaSettlements, vnDay } from './settlement';
 import { ConnectorError, MarketplaceConnector, PulledOrder, ShopCredentials } from './types';
 
 const STATUS: Record<string, string> = {
@@ -203,6 +204,24 @@ export class LazadaConnector implements MarketplaceConnector {
       }
     }
     return out;
+  }
+
+  async fetchSettlements(c: ShopCredentials, from: Date, known: Set<string>) {
+    const today = vnDay(new Date());
+    const rows: any[] = [];
+    for (let offset = 0; ; offset += 500) {
+      const d = await this.request(
+        'GET',
+        this.host(),
+        '/finance/transaction/details/get',
+        { start_time: vnDay(from), end_time: today, trans_type: -1, limit: 500, offset },
+        c.accessToken,
+      );
+      const part: any[] = d.data ?? [];
+      rows.push(...part);
+      if (part.length < 500) break;
+    }
+    return lazadaSettlements(rows, vnDay(from), today).filter(s => !known.has(s.settlementNo));
   }
 
   pushStock(c: ShopCredentials, items: Parameters<MarketplaceConnector['pushStock']>[1]) {

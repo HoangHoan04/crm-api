@@ -47,6 +47,23 @@ export interface StockPushResult {
   error?: string;
 }
 
+export interface PulledSettlementLine {
+  platformOrderNo: string;
+  saleAmount: number;
+  platformFee: number;
+  shippingFee: number;
+  otherFee: number;
+  netAmount: number;
+}
+/** Một kỳ sàn trả tiền; settlementNo phải cố định để đọc lại không ghi trùng. */
+export interface PulledSettlement {
+  settlementNo: string;
+  periodFrom: string;
+  periodTo: string;
+  paidAt?: string;
+  lines: PulledSettlementLine[];
+}
+
 export interface MarketplaceConnector {
   /** Biến môi trường còn thiếu; rỗng là đủ. */
   missingConfig(): string[];
@@ -57,6 +74,12 @@ export interface MarketplaceConnector {
   refresh(c: ShopCredentials): Promise<ShopCredentials>;
   /** Đơn có thay đổi trong khoảng [from, to). */
   fetchOrders(c: ShopCredentials, from: Date, to: Date): Promise<PulledOrder[]>;
+  /** Các kỳ sàn đã trả tiền từ mốc `from`, bỏ qua kỳ đã có. Sàn không có lệnh này thì để trống. */
+  fetchSettlements?(
+    c: ShopCredentials,
+    from: Date,
+    known: Set<string>,
+  ): Promise<PulledSettlement[]>;
   pushStock(
     c: ShopCredentials,
     items: StockPushItem[],

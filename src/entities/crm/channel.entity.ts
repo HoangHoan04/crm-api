@@ -235,6 +235,15 @@ export class MarketplaceConnectionEntity extends PrimaryBaseEntity {
   @Column({ type: 'timestamptz', nullable: true })
   pulledUntil?: Date;
   @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) lastPullAt?: Date;
+  @ApiProperty({ description: 'Tự lấy bảng sàn trả tiền mỗi ngày' })
+  @Column({ type: 'boolean', default: true })
+  autoSettle: boolean;
+  @ApiPropertyOptional()
+  @Column({ type: 'timestamptz', nullable: true })
+  lastSettleAt?: Date;
+  @ApiPropertyOptional()
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  settleError?: string | null;
   @ApiPropertyOptional()
   @Column({ type: 'varchar', length: 500, nullable: true })
   lastError?: string | null;

@@ -16,7 +16,7 @@ export class CalendarAccountEntity extends PrimaryBaseEntity {
   @ApiProperty() @Column({ type: 'varchar', length: 255, default: '' }) email: string;
   @Column({ type: 'text', nullable: true }) credentials?: string | null;
   @ApiProperty({ description: 'Loại hoạt động đưa sang lịch' })
-  @Column({ type: 'jsonb', default: () => `'["meeting","visit","call"]'` })
+  @Column({ type: 'jsonb', default: () => `'["meeting", "visit", "call"]'` })
   activityTypes: string[];
   @ApiProperty({ description: 'connected | expired | leaving' })
   @Column({ type: 'varchar', length: 10, default: 'connected' })
