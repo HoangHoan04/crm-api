@@ -28,16 +28,28 @@ Mã trong code và tài liệu (NV-xx, QT-xx) trỏ về đúng mục trong tài
 | Đội ngũ              | Tuyến và viếng thăm, nhóm bán, chỉ tiêu, hoa hồng, RFM, tích điểm                                          |
 | Quản trị             | Vai trò, phạm vi dữ liệu theo người và nhóm, nhật ký, báo cáo, xuất dữ liệu có kiểm soát                   |
 
+### Mới ở bản v2
+
+- **Bán hàng:** khuyến mại và mã giảm giá, báo giá trực tuyến khách xem và chấp nhận qua đường dẫn, đơn định kỳ, dự đoán khách sắp mua lại, mã VietQR.
+- **Chăm sóc:** hộp thư chung Facebook, Zalo, chat website; kho kiến thức và trang trợ giúp công khai; khảo sát NPS; hạng thành viên; lịch Google và Outlook; gợi ý thứ tự tuyến ghé.
+- **Cổng khách hàng:** khách tự xem đơn, công nợ, bảo hành, đặt lại hàng, gửi yêu cầu.
+- **AI (tắt sẵn, đi qua Core):** tóm tắt khách, soạn báo giá từ tin nhắn, đọc danh thiếp, chấm điểm cuộc gọi.
+- **Tài chính:** điều chỉnh và thay thế hóa đơn, tự lấy bảng sàn trả tiền, gửi hoa hồng sang bảng lương HRM.
+
 ### Kết nối bên ngoài
 
-| Kết nối                           | Cách làm                                                         | Trạng thái                                                          |
-| --------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Shopee, Lazada, TikTok Shop, Tiki | Kéo đơn 10 phút một lần, đẩy tồn; đối soát vẫn nhập tệp          | Chạy được với máy chủ giả lập (Shopee), chưa thử với tài khoản thật |
-| Hóa đơn điện tử                   | Viettel S-Invoice, hoặc nhà cung cấp khác qua dịch vụ trung gian | Chạy được với máy chủ giả lập, chưa thử với tài khoản thật          |
-| Ngân hàng                         | SePay gửi về, hoặc nhập sao kê .xlsx, .csv                       | Chưa thử với tài khoản SePay thật                                   |
-| Phần mềm kế toán                  | Xuất bút toán ra Excel                                           | Tệp chung, chưa theo mẫu nhập của phần mềm nào                      |
-| Lưu tệp                           | Đĩa máy chủ, S3 hoặc MinIO                                       | Đã thử lưu và đọc lại với máy chủ giả lập                           |
-| Kho vận (WMS)                     | Hai chiều, có chữ ký; xem mục Nối Kho vận                        | Đã chạy thật giữa hai máy chủ, trên máy thử                         |
+| Kết nối                           | Cách làm                                                          | Trạng thái                                                          |
+| --------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Shopee, Lazada, TikTok Shop, Tiki | Kéo đơn 10 phút một lần, đẩy tồn, tự lấy bảng trả tiền (trừ Tiki) | Chạy được với máy chủ giả lập (Shopee), chưa thử với tài khoản thật |
+| Hóa đơn điện tử                   | Viettel S-Invoice, hoặc nhà cung cấp khác qua dịch vụ trung gian  | Chạy được với máy chủ giả lập, chưa thử với tài khoản thật          |
+| Ngân hàng                         | SePay gửi về, hoặc nhập sao kê .xlsx, .csv                        | Chưa thử với tài khoản SePay thật                                   |
+| Phần mềm kế toán                  | Xuất bút toán ra Excel                                            | Tệp chung, chưa theo mẫu nhập của phần mềm nào                      |
+| Lưu tệp                           | Đĩa máy chủ, S3 hoặc MinIO                                        | Đã thử lưu và đọc lại với máy chủ giả lập                           |
+| Kho vận (WMS)                     | Hai chiều, có chữ ký; xem mục Nối Kho vận                         | Đã chạy thật giữa hai máy chủ, trên máy thử                         |
+| Facebook, Zalo OA                 | Webhook có chữ ký, trả lời từ hộp thư chung                       | Chạy được với máy chủ giả lập, chưa thử với tài khoản thật          |
+| Lịch Google, Outlook              | Hai chiều, từng nhân viên tự nối                                  | Chạy được với máy chủ giả lập, chưa thử với tài khoản thật          |
+| Trí tuệ nhân tạo                  | Gọi qua Core Platform                                             | Chạy được với Core giả lập, chưa thử với mô hình thật               |
+| Bảng lương HRM                    | Kế toán bấm gửi hoa hồng của kỳ đã duyệt                          | Chạy được với HRM giả lập, chưa chạy giữa hai máy chủ thật          |
 
 ### Chưa có
 
@@ -79,10 +91,13 @@ Toàn bộ biến có chú thích trong `.env.example`. Các biến hay cần s�
 | `SHOPEE_*`, `LAZADA_*`, `TIKTOK_*`                | Mã ứng dụng của từng sàn                 |
 | `EINVOICE_*`                                      | Nhà cung cấp hóa đơn điện tử             |
 | `SEPAY_*`                                         | Khóa nhận giao dịch ngân hàng            |
+| `FB_*`, `ZALO_*`                                  | Hộp thư chung                            |
+| `GOOGLE_CLIENT_*`, `MS_*`                         | Lịch Google và Outlook                   |
+| `HRM_API_URL`, `HRM_API_KEY`                      | Gửi hoa hồng sang bảng lương HRM         |
 | `ACC_*`                                           | Tài khoản kế toán khi xuất bút toán      |
 | `LEAD_*`, `OPPORTUNITY_*`, `TICKET_*`, `CREDIT_*` | Số giờ, số ngày trong quy tắc nghiệp vụ  |
 
-Nếu chạy nhiều bản API cùng lúc, chỉ để một bản chạy tác vụ định kỳ. Các bản còn lại đặt `true` cho `SLA_MONITOR_DISABLED`, `LEAD_MONITOR_DISABLED`, `COLLECTION_CRON_DISABLED`, `CONTRACT_CRON_DISABLED`, `RFM_MONTHLY_DISABLED`, `LOYALTY_EXPIRE_DISABLED`, `AUTOMATION_DISABLED`, `PUSH_DISABLED` và `MARKETPLACE_SYNC_DISABLED`.
+Nếu chạy nhiều bản API cùng lúc, chỉ để một bản chạy tác vụ định kỳ. Các bản còn lại đặt `true` cho `SLA_MONITOR_DISABLED`, `LEAD_MONITOR_DISABLED`, `COLLECTION_CRON_DISABLED`, `CONTRACT_CRON_DISABLED`, `RFM_MONTHLY_DISABLED`, `LOYALTY_EXPIRE_DISABLED`, `AUTOMATION_DISABLED`, `PUSH_DISABLED` và `MARKETPLACE_SYNC_DISABLED`. Các tác vụ khác (đơn định kỳ, dự đoán mua lại, hạng thành viên, chấm điểm cuộc gọi, đồng bộ lịch) tự khóa để không chạy trùng.
 
 ## Cấu trúc
 
@@ -136,6 +151,10 @@ Chuyển đổi tiềm năng chạy trong một giao dịch và khóa dòng ti�
 | Hạn mức nợ           | `/customer-credits/:customerId`       | Kế toán công nợ/giám đốc đặt; người phụ trách khách không tự đặt                                            |
 | Báo giá              | `/quotations`                         | `preview`, `submit`, `approve`, `return`, `recall`, `sent`, `accept`, `reject`, `extend`, `revise`, `order` |
 | Đơn hàng             | `/sales-orders`                       | `confirm` (kiểm tra hạn mức → tạm giữ), `release-hold`, `delivery`, `close`                                 |
+| Khuyến mại           | `/promotions`                         | Chương trình, mã giảm giá, giới hạn lượt dùng; tính lại khi xác nhận đơn                                    |
+| Báo giá trực tuyến   | `/api/public/quote/:token`            | Khách xem, hỏi lại, chấp nhận hoặc từ chối; nhân viên biết lúc khách mở                                     |
+| Đơn định kỳ          | `/recurring-orders`                   | Mỗi ngày 5 giờ tạo đơn nháp tới hạn; `pause`, `resume`, `skip-next`, `run-now`                              |
+| Dự đoán mua lại      | `/purchase-forecasts`                 | Tính từ nhịp mua cũ của từng khách với từng mặt hàng                                                        |
 
 Vai trò tạo sẵn: `NHAN_VIEN_KD`, `TRUONG_NHOM`, `GD_KINH_DOANH`, `GIAM_DOC`, `KE_TOAN_CONG_NO`, `CSKH`, `MARKETING`, `BAO_VE_DU_LIEU`, `THU_NGAN`, `QUAN_LY_CUA_HANG`, `NV_SAN_TMDT`, `QUAN_LY_KENH`.
 Gán vai trò cho nhân viên ở màn Nhân sự của thoho-crm-admin. Tài khoản quản trị (`isAdmin`) làm được mọi bước.
@@ -147,6 +166,14 @@ Gán vai trò cho nhân viên ở màn Nhân sự của thoho-crm-admin. Tài kh
 | Lịch làm việc | `/business-calendars`, `PUT /business-calendars/:id/holidays` | Khung giờ theo thứ, múi giờ, ngày nghỉ                                                                                                                           |
 | Cam kết SLA   | `/sla-policies`                                               | Một cam kết đang dùng cho mỗi mức ưu tiên; phút tính theo giờ làm việc                                                                                           |
 | Phiếu yêu cầu | `/tickets`                                                    | `comments` (reply/internal/auto/customer), `assign`, `priority`, `wait`, `resume`, `resolve`, `close`, `reopen`, `csat`, `summary`, `open-complaint/:customerId` |
+
+| Nhóm            | Đường dẫn                                            | Ghi chú                                                                                 |
+| --------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Hộp thư chung   | `/inbox`, `/chat-channels`, `/api/public/inbox/*`    | Facebook, Zalo, chat website; gắn vào khách hoặc tạo tiềm năng từ hội thoại             |
+| Kho kiến thức   | `/knowledge`, `/canned-answers`, `/api/public/help`  | Bài công khai hiện ở trang trợ giúp, bài nội bộ chỉ nhân viên thấy                      |
+| Khảo sát NPS    | `/nps-surveys`, `/api/public/nps/:token`             | Chọn người nhận, điểm thấp thì báo người phụ trách                                      |
+| Cổng khách hàng | `/customer-portal`, tài khoản ở `/customer-accounts` | Khách lấy từ tài khoản đăng nhập; không trả giá vốn, ghi chú nội bộ, dữ liệu khách khác |
+| Trợ lý AI       | `/ai`, `/ai-settings`, `/call-scores`                | Tắt sẵn; chấm điểm cuộc gọi phải xác nhận đã rà pháp lý                                 |
 
 - Hạn phản hồi và giải quyết = thời điểm nhận + số phút làm việc của cam kết, bỏ qua ngoài giờ, nghỉ trưa, ngày lễ.
 - Chờ khách (bắt buộc ghi chờ gì) thì dừng đồng hồ giải quyết; phút dừng được cộng vào hạn (QT-45).
@@ -184,7 +211,7 @@ Gán vai trò cho nhân viên ở màn Nhân sự của thoho-crm-admin. Tài kh
 | Hóa đơn quầy  | `/pos-sales`               | `quote` (tính tiền giỏ hàng, không lưu), bán (giá lấy từ bảng giá), `:id/return`, `:id/cancel`                                                               |
 | Gian hàng sàn | `/marketplace-shops`       | Ghép mã `:id/maps`, tính thử tồn `:id/stock-push`, đẩy thật `:id/stock-send`; kết nối `:id/connection`, `:id/connect-url`, `:id/connect`, kéo đơn `:id/pull` |
 | Đơn sàn       | `/marketplace-orders`      | `ingest`, `status`, `:id/receive-return`, `summary`; lọc `needsMapping`, `unpaidOverdue`                                                                     |
-| Đối soát sàn  | `/marketplace-settlements` | Nhập kỳ sàn trả tiền, so từng đơn                                                                                                                            |
+| Đối soát sàn  | `/marketplace-settlements` | Nhập kỳ sàn trả tiền hoặc tự lấy 6:20 mỗi ngày (`/marketplace-shops/:id/settlements-pull`), so từng đơn                                                      |
 | Nhà phân phối | `/distributors`            | Hồ sơ, gán điểm bán, `stock-moves`, `stock-report?from&to`                                                                                                   |
 | Đơn bán ra    | `/distributor-orders`      | Tạo, `confirm` (kiểm tồn), `deliver`, `return`, `cancel`                                                                                                     |
 
@@ -235,24 +262,26 @@ Lần nối đầu: ở Kho vận chọn kho xuất cho đơn CRM và bấm Đ�
 
 ### Nhóm bán, chỉ tiêu, hoa hồng
 
-| Nhóm     | Đường dẫn        | Ghi chú                                                                                                                |
-| -------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Nhóm bán | `/sales-teams`   | Một nhân viên chỉ thuộc một nhóm; trưởng nhóm thấy dữ liệu cả nhóm                                                     |
-| Chỉ tiêu | `/sales-targets` | Theo tháng, chỉ số `booked` / `revenue` / `collection` (QT-40); `progress` so với thời gian đã trôi                    |
-| Hoa hồng | `/commissions`   | `policies`; `splits/:orderId` (tổng 100%); `period/:period`; `lock` → `confirm` / `dispute` → `approve` → `export` CSV |
+| Nhóm     | Đường dẫn        | Ghi chú                                                                                                                                          |
+| -------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Nhóm bán | `/sales-teams`   | Một nhân viên chỉ thuộc một nhóm; trưởng nhóm thấy dữ liệu cả nhóm                                                                               |
+| Chỉ tiêu | `/sales-targets` | Theo tháng, chỉ số `booked` / `revenue` / `collection` (QT-40); `progress` so với thời gian đã trôi                                              |
+| Hoa hồng | `/commissions`   | `policies`; `splits/:orderId` (tổng 100%); `period/:period`; `lock` → `confirm` / `dispute` → `approve` → `export` Excel hoặc `send-hrm/:period` |
 
 - Hoa hồng tính trên tiền thu trước thuế, tại ngày thu, theo chính sách áp ở ngày xác nhận đơn (QT-55). Kỳ đã khóa không sửa; khoản phát sinh sau vào kỳ mở kế tiếp (QT-54). Không tự duyệt (QT-56).
 
 ### Hoạt động, đi tuyến, RFM, tích điểm
 
-| Nhóm       | Đường dẫn       | Ghi chú                                                                                                                                                                |
-| ---------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hoạt động  | `/activities`   | Hoàn thành phải có kết quả; cơ hội mở phải có việc kế tiếp (QT-43) — `opportunities-without-next`                                                                      |
-| Tuyến      | `/routes`       | Thứ trong tuần 1–7, tuần/2 tuần; `my-day`, `kpis?from&to`                                                                                                              |
-| Viếng thăm | `/visits`       | `check-in` (xa hơn bán kính thì đánh dấu bất thường, không chặn — QT-41; lưu giờ máy và giờ chủ — QT-42; `clientRef` chống trùng), `:id/check-out` có ảnh              |
-| Tệp        | `/files/upload` | Lưu đĩa `UPLOAD_DIR` hoặc S3, phục vụ ở `/files/...`                                                                                                                   |
-| RFM        | `/rfm`          | `run`, `runs`, `customers`, `customer/:id`; tự chạy ngày 1 hằng tháng                                                                                                  |
-| Tích điểm  | `/loyalty`      | Cộng khi đơn đã giao và thu đủ (QT-50), trả hàng trừ lại; điểm hết hạn, dùng điểm gần hết hạn trước (QT-51); quầy, báo giá và đơn hàng đổi điểm thành giảm giá (QT-52) |
+| Nhóm            | Đường dẫn                        | Ghi chú                                                                                                                                                                |
+| --------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hoạt động       | `/activities`                    | Hoàn thành phải có kết quả; cơ hội mở phải có việc kế tiếp (QT-43) — `opportunities-without-next`                                                                      |
+| Tuyến           | `/routes`                        | Thứ trong tuần 1–7, tuần/2 tuần; `my-day`, `kpis?from&to`                                                                                                              |
+| Viếng thăm      | `/visits`                        | `check-in` (xa hơn bán kính thì đánh dấu bất thường, không chặn — QT-41; lưu giờ máy và giờ chủ — QT-42; `clientRef` chống trùng), `:id/check-out` có ảnh              |
+| Tệp             | `/files/upload`                  | Lưu đĩa `UPLOAD_DIR` hoặc S3, phục vụ ở `/files/...`                                                                                                                   |
+| RFM             | `/rfm`                           | `run`, `runs`, `customers`, `customer/:id`; tự chạy ngày 1 hằng tháng                                                                                                  |
+| Tích điểm       | `/loyalty`                       | Cộng khi đơn đã giao và thu đủ (QT-50), trả hàng trừ lại; điểm hết hạn, dùng điểm gần hết hạn trước (QT-51); quầy, báo giá và đơn hàng đổi điểm thành giảm giá (QT-52) |
+| Hạng thành viên | `/membership`, `/customer-tiers` | Xét mỗi ngày theo doanh số 12 tháng, có thể xếp tay                                                                                                                    |
+| Lịch cá nhân    | `/my-calendar`                   | Nối Google hoặc Outlook, việc cần làm đồng bộ hai chiều                                                                                                                |
 
 ### Báo cáo và phạm vi dữ liệu
 
@@ -266,14 +295,14 @@ Lần nối đầu: ở Kho vận chọn kho xuất cho đơn CRM và bấm Đ�
 
 Bật khi có `CORE_URL`, `CORE_CLIENT_ID`, `CORE_CLIENT_SECRET`. Bỏ trống thì không đường dẫn nào dưới đây hoạt động.
 
-| Đường dẫn | Dùng để |
-| --- | --- |
-| `/api/auth/core/*` | Đăng nhập một lần qua Core |
-| `/api/core/v1/users/sync`, `/privacy/*` | Core đồng bộ, khóa tài khoản; tìm, hạn chế, xóa dữ liệu cá nhân |
-| `/api/core/v1/approvals` | Báo giá, đơn giữ, trả hàng, gộp hồ sơ, chiến dịch chờ duyệt |
-| `/api/core/v1/search`, `/metrics`, `/datasets` | Tìm kiếm chung, chỉ số, dữ liệu báo cáo, theo đúng phạm vi của người gọi |
-| `/api/admin/{customers,leads,opportunities}/:id/custom-fields` | Trường tùy chỉnh khai ở Core |
-| `/api/admin/{quotations,sales-orders}/:id/print` | Bản in theo mẫu ở Core |
+| Đường dẫn                                                      | Dùng để                                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `/api/auth/core/*`                                             | Đăng nhập một lần qua Core                                               |
+| `/api/core/v1/users/sync`, `/privacy/*`                        | Core đồng bộ, khóa tài khoản; tìm, hạn chế, xóa dữ liệu cá nhân          |
+| `/api/core/v1/approvals`                                       | Báo giá, đơn giữ, trả hàng, gộp hồ sơ, chiến dịch chờ duyệt              |
+| `/api/core/v1/search`, `/metrics`, `/datasets`                 | Tìm kiếm chung, chỉ số, dữ liệu báo cáo, theo đúng phạm vi của người gọi |
+| `/api/admin/{customers,leads,opportunities}/:id/custom-fields` | Trường tùy chỉnh khai ở Core                                             |
+| `/api/admin/{quotations,sales-orders}/:id/print`               | Bản in theo mẫu ở Core                                                   |
 
 ### Các nhóm khác
 
