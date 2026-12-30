@@ -362,5 +362,17 @@
   "warranty_serial_exists": "Số sê-ri {serial} đã kích hoạt bảo hành",
   "web_form_not_found": "Biểu mẫu không còn hoạt động",
   "web_form_received": "Đã nhận thông tin, chúng tôi sẽ liên hệ lại",
-  "message_blocked_provider_error": "Nhà cung cấp chưa nhận tin, thử lại sau"
+  "message_blocked_provider_error": "Nhà cung cấp chưa nhận tin, thử lại sau",
+  "einvoice_sending": "Hóa đơn đang được gửi sang nhà cung cấp, chờ kết quả",
+  "einvoice_number_mismatch": "Hóa đơn đã phát hành qua nhà cung cấp với số khác",
+  "einvoice_cannot_cancel": "Hóa đơn đã gửi sang nhà cung cấp, không hủy đề nghị được. Bấm phát hành lại để tra kết quả.",
+  "einvoice_not_configured": "Máy chủ chưa cấu hình nhà cung cấp hóa đơn điện tử: {keys}",
+  "einvoice_credit_note": "Hóa đơn điều chỉnh giảm phải lập trên trang của nhà cung cấp rồi ghi số vào đây",
+  "einvoice_failed": "Nhà cung cấp từ chối: {reason}",
+  "einvoice_unknown": "Chưa rõ hóa đơn đã phát hành hay chưa ({reason}). Bấm phát hành lại sau vài phút, hệ thống sẽ tra trước khi gửi.",
+  "bank_tx_not_found": "Không tìm thấy giao dịch ngân hàng",
+  "bank_tx_bad_status": "Giao dịch này đã xử lý hoặc không phải tiền vào",
+  "bank_tx_ignored": "Đã bỏ qua giao dịch",
+  "bank_file_invalid": "Không đọc được sao kê: {reason}",
+  "bank_imported": "Đã nhập {created} giao dịch, bỏ qua {skipped} giao dịch đã có"
 }

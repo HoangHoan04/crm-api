@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
@@ -167,6 +168,15 @@ export class SaveItemMapDto {
   @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(100) platformSku: string;
   @ApiProperty() @IsUUID() productId: string;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0.001) qtyPerSku?: number;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(50) platformItemId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(50) platformModelId?: string;
+}
+export class ConnectShopDto {
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(200) clientId: string;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(500) clientSecret: string;
+}
+export class UpdateConnectionDto {
+  @ApiProperty() @IsBoolean() autoPull: boolean;
 }
 
 export class StockItemDto {
@@ -187,6 +197,8 @@ export class IngestLineDto {
   @ApiProperty() @IsNumber() @Min(0.001) qty: number;
   @ApiProperty() @IsNumber() @Min(0) unitPrice: number;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) sellerDiscount?: number;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(50) platformItemId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(50) platformModelId?: string;
 }
 export class IngestOrderDto {
   @ApiProperty() @IsUUID() shopId: string;

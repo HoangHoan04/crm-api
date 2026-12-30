@@ -362,5 +362,17 @@
   "warranty_serial_exists": "Serial number {serial} is already registered",
   "web_form_not_found": "This form is no longer active",
   "web_form_received": "Thank you, we will be in touch",
-  "message_blocked_provider_error": "The provider did not accept the message; try again later"
+  "message_blocked_provider_error": "The provider did not accept the message; try again later",
+  "einvoice_sending": "The invoice is being sent to the provider, please wait",
+  "einvoice_number_mismatch": "The provider issued this invoice under a different number",
+  "einvoice_cannot_cancel": "The invoice was sent to the provider and cannot be cancelled. Publish again to look up the result.",
+  "einvoice_not_configured": "The e-invoice provider is not configured on the server: {keys}",
+  "einvoice_credit_note": "Create the adjustment invoice on the provider site, then record its number here",
+  "einvoice_failed": "The provider rejected the invoice: {reason}",
+  "einvoice_unknown": "It is not known whether the invoice was issued ({reason}). Publish again in a few minutes; the system looks it up before sending.",
+  "bank_tx_not_found": "Bank transaction not found",
+  "bank_tx_bad_status": "This transaction is already handled or is not incoming money",
+  "bank_tx_ignored": "Transaction ignored",
+  "bank_file_invalid": "Cannot read the statement: {reason}",
+  "bank_imported": "Imported {created} transactions, skipped {skipped} existing ones"
 }

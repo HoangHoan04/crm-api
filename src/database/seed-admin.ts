@@ -7,6 +7,7 @@ import { Client } from 'pg';
  * Đọc ADMIN_USERNAME / ADMIN_PASSWORD từ .env. Chạy lại an toàn: đã có thì bỏ qua.
  */
 const SYSTEM = '00000000-0000-0000-0000-000000000000';
+const isTrue = (v?: string) => v?.toLowerCase() === 'true' || v === '1';
 
 async function main() {
   const username = process.env.ADMIN_USERNAME || 'admin';
@@ -21,6 +22,9 @@ async function main() {
     user: process.env.DB_PRIMARY_USERNAME,
     password: process.env.DB_PRIMARY_PASSWORD,
     database: process.env.DB_PRIMARY_DATABASE,
+    ssl: isTrue(process.env.DB_PRIMARY_SSL)
+      ? { rejectUnauthorized: isTrue(process.env.DB_PRIMARY_SSL_REJECT_UNAUTHORIZED) }
+      : undefined,
   });
   await client.connect();
   try {

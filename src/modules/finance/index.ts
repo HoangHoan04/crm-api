@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ChildModule } from '~/common/core/decorator';
 import {
+  BankTransactionRepo,
   CollectionNoteRepo,
   ContractRepo,
   InvoiceLineRepo,
@@ -18,12 +19,23 @@ import { ActionLogModule } from '../action-log';
 import { EngagementModule } from '../engagement';
 import { NumberSeriesModule } from '../number-series';
 import { PrivacyModule } from '../privacy';
+import { AccountingExportService } from './services/accounting-export.service';
+import { BankService } from './services/bank.service';
 import { ContractService } from './services/contract.service';
+import { EInvoiceService } from './services/einvoice.service';
 import { InvoiceService } from './services/invoice.service';
 import { PaymentService } from './services/payment.service';
 import { SalesReturnService } from './services/sales-return.service';
 
-const services = [ContractService, InvoiceService, PaymentService, SalesReturnService];
+const services = [
+  ContractService,
+  InvoiceService,
+  PaymentService,
+  SalesReturnService,
+  EInvoiceService,
+  BankService,
+  AccountingExportService,
+];
 
 /** CRM-09: hợp đồng, hóa đơn, công nợ, thu tiền, trả hàng (NV-06, NV-07). */
 @ChildModule({
@@ -31,6 +43,7 @@ const services = [ContractService, InvoiceService, PaymentService, SalesReturnSe
   imports: [
     TypeOrmExModule.forCustomRepository([
       ContractRepo,
+      BankTransactionRepo,
       InvoiceRepo,
       InvoiceLineRepo,
       PaymentRepo,

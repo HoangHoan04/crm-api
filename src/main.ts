@@ -1,5 +1,6 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { UPLOAD_DIR, UPLOAD_PUBLIC_PATH } from './modules/engagement/services/file.service';
+import { serveObject } from './modules/engagement/services/object-storage';
 import { ClassSerializerInterceptor, INestApplication } from '@nestjs/common';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
@@ -90,8 +91,9 @@ const bootstrap = async () => {
   });
   const port = process.env.PORT || 3000;
   app.setGlobalPrefix(GLOBAL_PREFIX.API, { exclude: getExcludePrefixRoutes() });
-  // Tệp tải lên (ảnh viếng thăm…); khi dùng kho tệp ngoài thì bỏ dòng này.
+  // Tệp tải lên (ảnh viếng thăm…): tìm trên đĩa trước, không có thì lấy từ S3/MinIO nếu đã cấu hình.
   app.useStaticAssets(UPLOAD_DIR, { prefix: UPLOAD_PUBLIC_PATH, maxAge: '7d' });
+  app.use(UPLOAD_PUBLIC_PATH, serveObject);
   app.useGlobalPipes(
     new ValidatePipe({
       whitelist: false,
@@ -111,7 +113,15 @@ const bootstrap = async () => {
   app.useGlobalFilters(new HttpExceptionFilter(i18n));
 
   addTransactionalDataSource(dataSource);
-  app.use(bodyParser.json({ limit: '100mb' }));
+  app.use(
+    bodyParser.json({
+      limit: '100mb',
+      // SePay ký trên thân gốc, phải giữ lại nguyên byte.
+      verify: (req: any, _res, buf) => {
+        if (req.url?.startsWith('/api/public/bank/')) req.rawBody = buf;
+      },
+    }),
+  );
 
   configSwagger(app);
 

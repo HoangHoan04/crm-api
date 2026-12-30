@@ -31,6 +31,8 @@ import {
   PosSaleEntity,
   PosSaleLineEntity,
   MarketplaceShopEntity,
+  MarketplaceConnectionEntity,
+  BankTransactionEntity,
   MarketplaceItemMapEntity,
   MarketplaceOrderEntity,
   MarketplaceOrderLineEntity,
@@ -394,3 +396,9 @@ export class DistributorBonusSchemeRepo extends PrimaryRepo<DistributorBonusSche
 
 @CustomRepository(DistributorBonusEntity)
 export class DistributorBonusRepo extends PrimaryRepo<DistributorBonusEntity> {}
+
+@CustomRepository(MarketplaceConnectionEntity)
+export class MarketplaceConnectionRepo extends PrimaryRepo<MarketplaceConnectionEntity> {}
+
+@CustomRepository(BankTransactionEntity)
+export class BankTransactionRepo extends PrimaryRepo<BankTransactionEntity> {}

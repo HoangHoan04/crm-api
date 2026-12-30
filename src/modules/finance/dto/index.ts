@@ -11,6 +11,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   Min,
   ValidateNested,
@@ -139,4 +140,40 @@ export class CollectionNoteDto {
 }
 export class AgingQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsUUID() ownerEmployeeId?: string;
+}
+
+export class BankFilterDto {
+  @ApiPropertyOptional({ enum: ['new', 'matched', 'ignored'] }) status?: string;
+  @ApiPropertyOptional({ enum: ['in', 'out'] }) direction?: string;
+  @ApiPropertyOptional() keyword?: string;
+}
+export class ConfirmBankTxDto {
+  @ApiProperty() @IsUUID() customerId: string;
+  @ApiPropertyOptional({ description: 'Tiền cọc cho đơn này' })
+  @IsOptional()
+  @IsUUID()
+  salesOrderId?: string;
+  @ApiPropertyOptional({ type: [AllocationInputDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AllocationInputDto)
+  allocations?: AllocationInputDto[];
+  @ApiPropertyOptional({ default: false }) @IsOptional() @IsBoolean() autoAllocate?: boolean;
+}
+export class AccountingExportDto {
+  @ApiProperty() @Matches(/^\d{4}-\d{2}-\d{2}$/) from: string;
+  @ApiProperty() @Matches(/^\d{4}-\d{2}-\d{2}$/) to: string;
+}
+/** Nội dung SePay gửi; trường lạ hoặc thiếu không được làm hỏng việc nhận. */
+export class SepayEventDto {
+  @ApiProperty() id: number | string;
+  @ApiPropertyOptional() gateway?: string;
+  @ApiProperty() transactionDate: string;
+  @ApiProperty() accountNumber: string;
+  @ApiPropertyOptional() content?: string;
+  @ApiProperty({ enum: ['in', 'out'] }) transferType: string;
+  @ApiPropertyOptional() description?: string;
+  @ApiProperty() transferAmount: number;
+  @ApiPropertyOptional() referenceCode?: string;
 }

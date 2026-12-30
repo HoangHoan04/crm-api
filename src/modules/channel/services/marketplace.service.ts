@@ -141,16 +141,32 @@ export class MarketplaceService {
     const exists = await this.maps.findOne({
       where: { shopId, platformSku: dto.platformSku, isDeleted: false },
     });
+    // Mã sản phẩm trên sàn: ưu tiên số nhập tay, không có thì lấy từ đơn gần nhất đã kéo về.
+    const [seen] = await this.lines.query(
+      `SELECT l."platformItemId", l."platformModelId" FROM marketplace_order_lines l
+         JOIN marketplace_orders o ON o.id = l."orderId"
+        WHERE o."shopId" = $1 AND l."platformSku" = $2 AND l."platformItemId" IS NOT NULL
+        ORDER BY l."createdDate" DESC LIMIT 1`,
+      [shopId, dto.platformSku],
+    );
+    const ids = dto.platformItemId
+      ? { platformItemId: dto.platformItemId, platformModelId: dto.platformModelId || null }
+      : {
+          platformItemId: seen?.platformItemId ?? exists?.platformItemId,
+          platformModelId: seen?.platformModelId ?? exists?.platformModelId,
+        };
     if (exists)
       await this.maps.update(exists.id, {
         productId: dto.productId,
         qtyPerSku: dto.qtyPerSku ?? 1,
+        ...ids,
         updatedBy: user.id,
       });
     else
       await this.maps.insert({
         shopId,
         ...dto,
+        ...ids,
         qtyPerSku: dto.qtyPerSku ?? 1,
         createdBy: user.id,
       } as any);
@@ -256,6 +272,16 @@ export class MarketplaceService {
     let items = 0,
       discount = 0,
       missing = false;
+    for (const l of dto.lines) {
+      const m = bySku.get(l.platformSku);
+      if (m && l.platformItemId && !m.platformItemId) {
+        m.platformItemId = l.platformItemId;
+        await this.maps.update(m.id, {
+          platformItemId: l.platformItemId,
+          platformModelId: l.platformModelId,
+        });
+      }
+    }
     const rows = dto.lines.map(l => {
       const m = bySku.get(l.platformSku);
       if (!m) missing = true;
