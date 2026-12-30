@@ -442,5 +442,13 @@
   "calendar_other_connected": "Another calendar is connected, disconnect it first",
   "calendar_connected": "Calendar connected",
   "calendar_not_connected": "No calendar is connected",
-  "calendar_disconnected": "Calendar disconnected, upcoming CRM events will be removed in a few minutes"
+  "calendar_disconnected": "Calendar disconnected, upcoming CRM events will be removed in a few minutes",
+  "recurring_not_found": "Recurring order not found",
+  "recurring_end_before_start": "The end date must be after the first delivery",
+  "recurring_no_occurrence": "This schedule has no date from today on",
+  "recurring_ended": "The recurring order has ended, change its end date first",
+  "recurring_not_active": "The recurring order is not active",
+  "recurring_skipped": "Skipped {d}",
+  "reorder_done": "{n} forecasts ready, {tasks} call tasks created",
+  "route_plan_needs_location": "At least two outlets need a location. It is saved on the first check-in"
 }

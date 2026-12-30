@@ -9,7 +9,8 @@ import { RouteRepo, RouteStopRepo, VisitRepo } from '~/repositories';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
 import { NumberSeriesService } from '../../number-series/number-series.service';
 import { CalendarService } from '../../support/services/calendar.service';
-import { CheckInDto, CheckOutDto, SaveRouteDto, VisitFilterDto } from '../dto';
+import { CheckInDto, CheckOutDto, PlanRouteDto, SaveRouteDto, VisitFilterDto } from '../dto';
+import { planRoute, toMinutes } from '../route-plan';
 import { distanceMeters, routeKpis, routeScheduled } from '../engagement.rules';
 
 const vnDate = (d = new Date()) =>
@@ -96,6 +97,51 @@ export class RouteService {
     };
   }
 
+  /** K-17: gợi ý thứ tự ghé ngắn hơn, có tính giờ mở cửa. Chỉ gợi ý, người dùng tự lưu. */
+  async plan(dto: PlanRouteDto) {
+    const rows = await this.routes.manager.find(CustomerEntity, {
+      where: { id: In(dto.customerIds), isDeleted: false },
+      select: {
+        id: true,
+        name: true,
+        latitude: true,
+        longitude: true,
+        openFrom: true,
+        openTo: true,
+      },
+    });
+    const known = dto.customerIds.flatMap(id => rows.find(c => c.id === id) ?? []);
+    const placed = known.filter(c => c.latitude != null && c.longitude != null);
+    const missing = known.filter(c => !placed.includes(c)).map(c => ({ id: c.id, name: c.name }));
+    if (placed.length < 2) this.err('route_plan_needs_location');
+    const start =
+      dto.startLat != null && dto.startLng != null
+        ? { lat: dto.startLat, lng: dto.startLng }
+        : null;
+    const r = planRoute(
+      placed.map(c => ({
+        id: c.id!,
+        lat: Number(c.latitude),
+        lng: Number(c.longitude),
+        open: toMinutes(c.openFrom),
+        close: toMinutes(c.openTo),
+      })),
+      {
+        start,
+        startAt: toMinutes(dto.startAt) ?? 480,
+        speedKmh: dto.speedKmh ?? 25,
+        stayMinutes: dto.stayMinutes ?? 15,
+      },
+    );
+    return {
+      data: {
+        ...r,
+        missing,
+        customerIds: [...r.after.order, ...missing.map(m => m.id!)],
+      },
+    };
+  }
+
   async setActive(user: UserDto, id: string, isActive: boolean) {
     await this.routes.update(id, { isActive, updatedBy: user.id });
     return { message: this.i18n.commonTranslate('update_success') };
@@ -132,6 +178,8 @@ export class RouteService {
             phone: c.phone,
             latitude: c.latitude,
             longitude: c.longitude,
+            openFrom: c.openFrom,
+            openTo: c.openTo,
             radiusMeters: r.radiusMeters,
             visit: v ?? null,
           };

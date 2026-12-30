@@ -32,6 +32,7 @@ const PLAIN_REFS: [table: string, column: string][] = [
   ['inbox_conversations', 'customerId'],
   ['invoices', 'customerId'],
   ['customer_tier_logs', 'customerId'],
+  ['recurring_orders', 'customerId'],
   ['leads', 'convertedCustomerId'],
   ['leads', 'matchedCustomerId'],
   ['loyalty_ledger', 'customerId'],
@@ -57,6 +58,7 @@ const KEYED_REFS: [table: string, column: string, keys: string[]][] = [
   ['customer_rfm', 'customerId', ['runId']],
   ['route_stops', 'customerId', ['routeId']],
   ['nps_invites', 'customerId', ['surveyId']],
+  ['purchase_forecasts', 'customerId', ['productId']],
   ['distributor_profiles', 'customerId', []],
 ];
 
@@ -73,6 +75,8 @@ const SUBJECT_REFS: [table: string, keys: string[] | null][] = [
 
 /** Ô trống của hồ sơ giữ lại được lấy từ hồ sơ bị gộp. */
 const FILL_FIELDS: (keyof CustomerEntity)[] = [
+  'openFrom',
+  'openTo',
   'taxCode',
   'phone',
   'phoneNormalized',

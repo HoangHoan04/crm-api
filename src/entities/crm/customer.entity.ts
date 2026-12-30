@@ -26,6 +26,12 @@ export class CustomerEntity extends PrimaryBaseEntity {
   @ApiPropertyOptional()
   @Column({ type: 'numeric', precision: 10, scale: 7, nullable: true })
   longitude?: number;
+  @ApiPropertyOptional({ description: 'Giờ mở cửa, để xếp tuyến ghé (K-17)' })
+  @Column({ type: 'varchar', length: 5, nullable: true })
+  openFrom?: string | null;
+  @ApiPropertyOptional({ description: 'Giờ đóng cửa' })
+  @Column({ type: 'varchar', length: 5, nullable: true })
+  openTo?: string | null;
 
   @ApiProperty({ description: 'Mã khách hàng' })
   @Column({ type: 'varchar', length: 50 })

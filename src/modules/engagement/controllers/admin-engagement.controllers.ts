@@ -24,6 +24,7 @@ import {
   RunRfmDto,
   SaveActivityDto,
   SaveProgramDto,
+  PlanRouteDto,
   SaveRouteDto,
   VisitFilterDto,
 } from '../dto';
@@ -89,6 +90,9 @@ export class AdminRouteController {
   }
   @DefGet('') list(@CurrentUser() user: UserDto) {
     return this.service.list(user);
+  }
+  @DefPost('plan', { summary: 'Gợi ý thứ tự ghé' }) plan(@Body() dto: PlanRouteDto) {
+    return this.service.plan(dto);
   }
   @DefGet('my-day', { summary: 'Điểm cần ghé hôm nay' }) myDay(
     @CurrentUser() user: UserDto,

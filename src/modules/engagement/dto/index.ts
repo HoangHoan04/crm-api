@@ -15,6 +15,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  Matches,
   MaxLength,
   Min,
   ValidateNested,
@@ -106,6 +107,22 @@ export class SaveRouteDto {
   @ArrayMaxSize(200)
   @IsUUID('4', { each: true })
   customerIds: string[];
+}
+
+export class PlanRouteDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID('4', { each: true })
+  customerIds: string[];
+  @ApiPropertyOptional({ description: 'Giờ xuất phát' })
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  startAt?: string;
+  @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(-90) @Max(90) startLat?: number;
+  @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(-180) @Max(180) startLng?: number;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(5) @Max(100) speedKmh?: number;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) @Max(240) stayMinutes?: number;
 }
 
 export class CheckInDto {

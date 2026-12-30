@@ -442,5 +442,13 @@
   "calendar_other_connected": "Bạn đang nối một lịch khác, hãy ngắt lịch đó trước",
   "calendar_connected": "Đã nối lịch",
   "calendar_not_connected": "Bạn chưa nối lịch nào",
-  "calendar_disconnected": "Đã ngắt lịch, các hẹn sắp tới do CRM tạo sẽ được dọn trong ít phút"
+  "calendar_disconnected": "Đã ngắt lịch, các hẹn sắp tới do CRM tạo sẽ được dọn trong ít phút",
+  "recurring_not_found": "Không tìm thấy đơn định kỳ",
+  "recurring_end_before_start": "Ngày kết thúc phải sau ngày giao đầu tiên",
+  "recurring_no_occurrence": "Lịch này không còn kỳ nào từ hôm nay",
+  "recurring_ended": "Đơn định kỳ đã hết hạn, hãy sửa ngày kết thúc",
+  "recurring_not_active": "Đơn định kỳ không đang chạy",
+  "recurring_skipped": "Đã bỏ qua kỳ {d}",
+  "reorder_done": "Đã tính xong {n} dự đoán, tạo {tasks} việc gọi",
+  "route_plan_needs_location": "Cần ít nhất hai điểm bán đã có vị trí. Vị trí được lưu khi nhân viên ghé lần đầu"
 }

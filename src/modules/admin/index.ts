@@ -52,6 +52,12 @@ import { WARRANTY_CONTROLLERS } from '../warranty/controllers/admin-warranty.con
 import { WmsSyncModule } from '../wms-sync';
 import { AdminWmsController } from '../wms-sync/wms.controllers';
 import { RoleModule } from '../role';
+import { RecurringModule } from '../recurring';
+import {
+  AdminForecastController,
+  AdminForecastSettingController,
+  AdminRecurringOrderController,
+} from '../recurring/recurring.controllers';
 import { CalendarModule } from '../calendar';
 import { AdminCalendarController } from '../calendar/calendar.controller';
 import { KnowledgeModule } from '../knowledge';
@@ -101,6 +107,9 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     AdminKnowledgeController,
     AdminCannedAnswerController,
     AdminNpsController,
+    AdminRecurringOrderController,
+    AdminForecastController,
+    AdminForecastSettingController,
     AdminCalendarController,
     AdminChatChannelController,
     ...SALES_CONTROLLERS,
@@ -132,6 +141,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     KnowledgeModule,
     SurveyModule,
     CalendarModule,
+    RecurringModule,
     SupportModule,
     NotificationModule,
     WarrantyModule,

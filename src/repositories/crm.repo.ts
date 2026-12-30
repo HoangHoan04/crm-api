@@ -86,6 +86,9 @@ import {
   PromotionCodeEntity,
   PromotionEntity,
   PromotionUseEntity,
+  RecurringOrderEntity,
+  RecurringOrderRunEntity,
+  PurchaseForecastEntity,
   CalendarAccountEntity,
   CalendarEventEntity,
   KbArticleEntity,
@@ -478,3 +481,12 @@ export class CalendarAccountRepo extends PrimaryRepo<CalendarAccountEntity> {}
 
 @CustomRepository(CalendarEventEntity)
 export class CalendarEventRepo extends PrimaryRepo<CalendarEventEntity> {}
+
+@CustomRepository(RecurringOrderEntity)
+export class RecurringOrderRepo extends PrimaryRepo<RecurringOrderEntity> {}
+
+@CustomRepository(RecurringOrderRunEntity)
+export class RecurringOrderRunRepo extends PrimaryRepo<RecurringOrderRunEntity> {}
+
+@CustomRepository(PurchaseForecastEntity)
+export class PurchaseForecastRepo extends PrimaryRepo<PurchaseForecastEntity> {}
