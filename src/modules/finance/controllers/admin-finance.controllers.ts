@@ -15,6 +15,7 @@ import { PaginationDto, UserDto } from '~/dto';
 import { NoteDto } from '../../privacy/dto';
 import {
   AccountingExportDto,
+  AdjustInvoiceDto,
   AgingQueryDto,
   AllocatePaymentDto,
   BankFilterDto,
@@ -26,6 +27,7 @@ import {
   InvoiceFilterDto,
   IssueInvoiceDto,
   PaymentFilterDto,
+  QrAccountDto,
   ReturnFilterDto,
   SaveContractDto,
   SignContractDto,
@@ -35,6 +37,7 @@ import { BankService } from '../services/bank.service';
 import { ContractService } from '../services/contract.service';
 import { EInvoiceService } from '../services/einvoice.service';
 import { InvoiceService } from '../services/invoice.service';
+import { PaymentQrService } from '../services/payment-qr.service';
 import { PaymentService } from '../services/payment.service';
 import { SalesReturnService } from '../services/sales-return.service';
 
@@ -94,6 +97,10 @@ export class AdminInvoiceController {
   einvoiceConfig() {
     return this.einvoice.config();
   }
+  @DefPost(':id/adjust', { summary: 'Lập đề nghị điều chỉnh hoặc thay thế hóa đơn đã có số' })
+  adjust(@Param('id') id: string, @Body() dto: AdjustInvoiceDto, @CurrentUser() user: UserDto) {
+    return this.service.adjust(user, id, dto);
+  }
   @DefPost(':id/einvoice/publish', { summary: 'Phát hành hóa đơn điện tử và ghi số' }) publish(
     @Param('id') id: string,
     @CurrentUser() user: UserDto,
@@ -108,8 +115,9 @@ export class AdminInvoiceController {
   }
   @DefPost(':id/einvoice/file', { summary: 'Tải PDF hóa đơn đã phát hành' }) einvoiceFile(
     @Param('id') id: string,
+    @CurrentUser() user: UserDto,
   ) {
-    return this.einvoice.file(id);
+    return this.einvoice.file(user, id);
   }
   @DefPost('pagination') pagination(
     @Body() body: PaginationDto<InvoiceFilterDto>,
@@ -127,8 +135,9 @@ export class AdminInvoiceController {
     @Param('customerId') id: string,
     @Query('from') from: string,
     @Query('to') to: string,
+    @CurrentUser() user: UserDto,
   ) {
-    return this.service.statement(id, from || '2000-01-01', to || '2999-12-31');
+    return this.service.statement(user, id, from || '2000-01-01', to || '2999-12-31');
   }
   @DefPost('collection-run', { summary: 'Chạy nhắc nợ ngay (bình thường tự chạy 8:05 hằng ngày)' })
   async collectionRun(@CurrentUser() user: UserDto) {
@@ -138,8 +147,11 @@ export class AdminInvoiceController {
   @DefPost('notes') addNote(@Body() dto: CollectionNoteDto, @CurrentUser() user: UserDto) {
     return this.service.addNote(user, dto);
   }
-  @DefGet('notes/:customerId') notes(@Param('customerId') id: string) {
-    return this.service.customerNotes(id);
+  @DefGet('notes/:customerId') notes(
+    @Param('customerId') id: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.customerNotes(user, id);
   }
   @DefPost('from-order/:orderId', { summary: 'Lập đề nghị xuất hóa đơn cho phần đã giao chưa lập' })
   fromOrder(@Param('orderId') id: string, @CurrentUser() user: UserDto) {
@@ -148,8 +160,8 @@ export class AdminInvoiceController {
       data: r,
     }));
   }
-  @DefGet(':id') findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.findOne(user, id);
   }
   @DefPut(':id/issue', { summary: 'Kế toán ghi số hóa đơn điện tử' }) issue(
     @Param('id') id: string,
@@ -171,13 +183,21 @@ export class AdminInvoiceController {
 @DefController('payments')
 export class AdminPaymentController {
   constructor(private readonly service: PaymentService) {}
-  @DefPost('') create(@Body() dto: CreatePaymentDto, @CurrentUser() user: UserDto) {
+  @DefPost('') async create(@Body() dto: CreatePaymentDto, @CurrentUser() user: UserDto) {
+    await this.service.assertCanRecord(user, dto);
     return this.service.create(user, dto);
   }
-  @DefPost('pagination') pagination(@Body() body: PaginationDto<PaymentFilterDto>) {
-    return this.service.pagination(body);
+  @DefPost('pagination') pagination(
+    @Body() body: PaginationDto<PaymentFilterDto>,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.pagination(user, body);
   }
-  @DefGet('open-invoices/:customerId') openInvoices(@Param('customerId') id: string) {
+  @DefGet('open-invoices/:customerId') async openInvoices(
+    @Param('customerId') id: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    await this.service.assertScope(user, id);
     return this.service.openInvoices(id).then(rows => ({
       data: rows.map(r => ({
         id: r.id,
@@ -189,24 +209,30 @@ export class AdminPaymentController {
       })),
     }));
   }
-  @DefGet('prepaid/:customerId') prepaid(@Param('customerId') id: string) {
+  @DefGet('prepaid/:customerId') async prepaid(
+    @Param('customerId') id: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    await this.service.assertScope(user, id);
     return this.service.prepaid(id).then(amount => ({ amount }));
   }
-  @DefGet(':id') findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.findOne(user, id);
   }
-  @DefPost(':id/allocate') allocate(
+  @DefPost(':id/allocate') async allocate(
     @Param('id') id: string,
     @Body() dto: AllocatePaymentDto,
     @CurrentUser() user: UserDto,
   ) {
+    await this.service.assertAccountant(user);
     return this.service.allocateExisting(user, id, dto);
   }
-  @DefPut(':id/cancel') cancel(
+  @DefPut(':id/cancel') async cancel(
     @Param('id') id: string,
     @Body() dto: NoteDto,
     @CurrentUser() user: UserDto,
   ) {
+    await this.service.assertAccountant(user);
     return this.service.cancel(user, id, dto.note);
   }
 }
@@ -224,8 +250,8 @@ export class AdminSalesReturnController {
   ) {
     return this.service.pagination(user, body);
   }
-  @DefGet(':id') findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.findOne(user, id);
   }
   @DefPut(':id/approve') approve(@Param('id') id: string, @CurrentUser() user: UserDto) {
     return this.service.approve(user, id);
@@ -303,7 +329,31 @@ export class AdminAccountingExportController {
   }
 }
 
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@DefController('invoices/qr')
+export class AdminPaymentQrController {
+  constructor(private readonly service: PaymentQrService) {}
+  @DefGet('account', { summary: 'Tài khoản nhận tiền in trên mã VietQR' }) account() {
+    return this.service.account().then(data => ({ data }));
+  }
+  @DefPut('account') save(@Body() dto: QrAccountDto, @CurrentUser() user: UserDto) {
+    return this.service.saveAccount(user, dto);
+  }
+  @DefGet('invoice/:id') invoice(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.forInvoice(user, id);
+  }
+  @DefGet('order/:id') order(
+    @Param('id') id: string,
+    @Query('amount') amount: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.forOrder(user, id, Number(amount) || undefined);
+  }
+}
+
 export const FINANCE_CONTROLLERS = [
+  // Đứng trước AdminInvoiceController để "invoices/qr" không bị hiểu là một mã hóa đơn.
+  AdminPaymentQrController,
   AdminBankController,
   AdminAccountingExportController,
   AdminContractController,

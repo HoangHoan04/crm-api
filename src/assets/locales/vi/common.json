@@ -367,7 +367,6 @@
   "einvoice_number_mismatch": "Hóa đơn đã phát hành qua nhà cung cấp với số khác",
   "einvoice_cannot_cancel": "Hóa đơn đã gửi sang nhà cung cấp, không hủy đề nghị được. Bấm phát hành lại để tra kết quả.",
   "einvoice_not_configured": "Máy chủ chưa cấu hình nhà cung cấp hóa đơn điện tử: {keys}",
-  "einvoice_credit_note": "Hóa đơn điều chỉnh giảm phải lập trên trang của nhà cung cấp rồi ghi số vào đây",
   "einvoice_failed": "Nhà cung cấp từ chối: {reason}",
   "einvoice_unknown": "Chưa rõ hóa đơn đã phát hành hay chưa ({reason}). Bấm phát hành lại sau vài phút, hệ thống sẽ tra trước khi gửi.",
   "bank_tx_not_found": "Không tìm thấy giao dịch ngân hàng",
@@ -376,5 +375,14 @@
   "bank_file_invalid": "Không đọc được sao kê: {reason}",
   "bank_imported": "Đã nhập {created} giao dịch, bỏ qua {skipped} giao dịch đã có",
   "product_managed_by_wms": "Hàng do Kho vận quản lý. Thêm hàng, đổi mã, tên, đơn vị hoặc ngừng dùng thì làm ở Kho vận.",
-  "delivery_by_wms": "Đơn đã chuyển sang Kho vận, số giao do Kho vận báo về. Chỉ ghi tay được dòng dịch vụ."
+  "delivery_by_wms": "Đơn đã chuyển sang Kho vận, số giao do Kho vận báo về. Chỉ ghi tay được dòng dịch vụ.",
+  "payment_accountant_only": "Chỉ kế toán công nợ hoặc giám đốc làm được việc này. Người bán chỉ ghi được tiền cọc cho đơn mình phụ trách.",
+  "invoice_original_not_issued": "Hóa đơn gốc chưa có số hoặc đã hủy, chưa điều chỉnh hay thay thế được",
+  "invoice_adjust_original_only": "Hóa đơn điều chỉnh không sửa tiếp được. Mở hóa đơn gốc rồi lập điều chỉnh mới.",
+  "invoice_adjust_pending": "Hóa đơn này đang có một đề nghị điều chỉnh hoặc trả hàng chưa có số, xử lý xong rồi mới lập tiếp",
+  "invoice_adjusted_no_replace": "Hóa đơn đã từng điều chỉnh nên lần sau chỉ được điều chỉnh, không thay thế",
+  "invoice_replaced_no_adjust": "Hóa đơn này là hóa đơn thay thế nên lần sau chỉ được thay thế tiếp",
+  "invoice_adjust_lines_required": "Nhập ít nhất một dòng có số tiền",
+  "invoice_adjust_line_unknown": "Có mặt hàng không nằm trong hóa đơn gốc",
+  "invoice_adjust_exceeds": "Số giảm vượt phần còn lại của hóa đơn gốc"
 }

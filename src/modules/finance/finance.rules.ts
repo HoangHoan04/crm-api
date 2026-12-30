@@ -165,3 +165,63 @@ export function invoiceStatus(i: {
   if (o <= 0.004) return 'paid';
   return Number(i.paidAmount) > 0 ? 'partially_paid' : 'issued';
 }
+
+/** Điều kiện SQL: hóa đơn được tính vào doanh thu, công nợ. Hóa đơn điều chỉnh, thay thế chỉ tính khi đã có số. */
+export const COUNTED_INVOICE = `i.status <> 'cancelled' AND NOT (i.status = 'requested' AND i."adjustmentType" IS NOT NULL)`;
+
+export type AdjustmentType = 'increase' | 'decrease' | 'info' | 'replace';
+
+/**
+ * Được chọn cách xử lý nào cho một hóa đơn đã có số. Đã xử lý lần đầu bằng cách nào thì
+ * các lần sau phải theo đúng cách đó (Nghị định 254/2026).
+ */
+export function adjustmentError(
+  o: { kind: string; status: string; adjustmentType?: string | null },
+  type: AdjustmentType,
+  others: { adjustmentType?: string | null; status: string }[],
+): string | null {
+  if (o.kind !== 'invoice' || !['issued', 'partially_paid', 'paid'].includes(o.status))
+    return 'invoice_original_not_issued';
+  if (['increase', 'decrease', 'info'].includes(o.adjustmentType ?? ''))
+    return 'invoice_adjust_original_only';
+  if (others.some(x => x.status === 'requested')) return 'invoice_adjust_pending';
+  const adjusted = others.some(x => x.status !== 'cancelled');
+  if (type === 'replace' && adjusted) return 'invoice_adjusted_no_replace';
+  if (type !== 'replace' && o.adjustmentType === 'replace') return 'invoice_replaced_no_adjust';
+  return null;
+}
+
+/** Tính tiền dòng nhập tay cho hóa đơn điều chỉnh, thay thế. */
+export function adjustmentLine(l: { qty: number; unitPrice: number; taxRate: number }) {
+  const netAmount = r2(l.qty * l.unitPrice);
+  const taxAmount = r2((netAmount * l.taxRate) / 100);
+  return { netAmount, taxAmount, total: r2(netAmount + taxAmount) };
+}
+
+/**
+ * Chia dòng trả vào các hóa đơn đã lập cho dòng đơn đó, theo thứ tự đưa vào.
+ * Mảnh cuối lấy phần tiền còn lại nên tổng không lệch xu. Trả null khi hóa đơn không đủ số lượng.
+ */
+export function splitReturn<
+  T extends { salesOrderLineId: string; qty: number; netAmount: number; taxAmount: number },
+>(lines: T[], billed: { salesOrderLineId: string; invoiceId: string; left: number }[]) {
+  const out = new Map<string, (T & { total: number })[]>();
+  for (const l of lines) {
+    let [q, net, tax] = [l.qty, l.netAmount, l.taxAmount];
+    for (const b of billed.filter(x => x.salesOrderLineId === l.salesOrderLineId)) {
+      const take = r4(Math.min(q, b.left));
+      if (take <= 0) continue;
+      const last = r4(q - take) <= 0;
+      const n = last ? net : r2((l.netAmount * take) / l.qty);
+      const t = last ? tax : r2((l.taxAmount * take) / l.qty);
+      const piece = { ...l, qty: take, netAmount: n, taxAmount: t, total: r2(n + t) };
+      out.set(b.invoiceId, [...(out.get(b.invoiceId) ?? []), piece]);
+      q = r4(q - take);
+      net = r2(net - n);
+      tax = r2(tax - t);
+      if (last) break;
+    }
+    if (q > 0) return null;
+  }
+  return out;
+}

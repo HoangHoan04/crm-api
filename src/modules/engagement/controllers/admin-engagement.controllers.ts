@@ -140,8 +140,8 @@ export class AdminVisitController {
   ) {
     return this.service.visitPagination(user, body);
   }
-  @DefGet(':id') findOne(@Param('id') id: string) {
-    return this.service.visitDetail(id);
+  @DefGet(':id') findOne(@Param('id') id: string, @CurrentUser() user: UserDto) {
+    return this.service.visitDetail(user, id);
   }
 }
 

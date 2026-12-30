@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { buildXlsx } from '~/common/helpers/xlsx.helper';
 import { DefTransaction } from '~/common/core/decorator';
+import { inScope } from '~/common/helpers/scope.helper';
 import { getRoleCodes } from '~/common/helpers/role.helper';
 import { scopeOf } from '~/common/helpers/scope.helper';
 import { BusinessException } from '~/common/systems/exceptions';
@@ -104,7 +105,13 @@ export class CommissionService {
       } as any);
   }
 
-  async getSplits(orderId: string) {
+  async getSplits(user: UserDto, orderId: string) {
+    const [o] = await this.splits.query(
+      `SELECT "ownerEmployeeId" FROM sales_orders WHERE id = $1 AND "isDeleted" = false`,
+      [orderId],
+    );
+    if (!o || !(await inScope(this.splits.manager, user, o.ownerEmployeeId)))
+      this.err('order_not_found');
     return {
       data: await this.splits.find({
         where: { salesOrderId: orderId, isDeleted: false },

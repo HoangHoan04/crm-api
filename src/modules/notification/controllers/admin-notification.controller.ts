@@ -2,7 +2,7 @@ import { Body, Param, UseGuards } from '@nestjs/common';
 import { CurrentUser, DefController, DefGet, DefPost, DefPut } from '~/common/core/decorator';
 import { JwtAuthGuard, PermissionGuard } from '~/common/guards';
 import { PaginationDto, UserDto } from '~/dto';
-import { NotificationFilterDto, RegisterDeviceDto } from '../dto';
+import { NotificationFilterDto, RegisterDeviceDto, WebPushDto } from '../dto';
 import { NotificationService } from '../services/notification.service';
 
 /** Hộp thông báo của chính người đăng nhập; ai đăng nhập cũng dùng được. */
@@ -21,6 +21,19 @@ export class AdminNotificationController {
     @CurrentUser() user: UserDto,
   ) {
     return this.service.unregister(user, dto.pushToken);
+  }
+  @DefGet('web-push/key', { summary: 'Khóa công khai để trình duyệt đăng ký; null là chưa bật' })
+  webPushKey() {
+    return { data: this.service.webPushKey() };
+  }
+  @DefPost('web-push') webPush(@Body() dto: WebPushDto, @CurrentUser() user: UserDto) {
+    return this.service.subscribeWeb(user, dto);
+  }
+  @DefPost('web-push/remove') webPushRemove(
+    @Body('endpoint') endpoint: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.unsubscribeWeb(user, String(endpoint));
   }
   @DefPost('pagination') pagination(
     @Body() body: PaginationDto<NotificationFilterDto>,

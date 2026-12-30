@@ -80,6 +80,7 @@ import {
   TicketPauseEntity,
   TicketCommentEntity,
   UserDeviceEntity,
+  WebPushSubscriptionEntity,
   NotificationEntity,
   CallCenterSettingEntity,
   CallAgentEntity,
@@ -410,3 +411,6 @@ export class OutboxEventRepo extends PrimaryRepo<OutboxEventEntity> {}
 
 @CustomRepository(InboxEventEntity)
 export class InboxEventRepo extends PrimaryRepo<InboxEventEntity> {}
+
+@CustomRepository(WebPushSubscriptionEntity)
+export class WebPushSubscriptionRepo extends PrimaryRepo<WebPushSubscriptionEntity> {}

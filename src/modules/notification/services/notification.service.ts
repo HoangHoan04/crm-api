@@ -4,9 +4,11 @@ import axios from 'axios';
 import { In, IsNull } from 'typeorm';
 import { runOnTransactionCommit } from 'typeorm-transactional';
 import { PaginationDto, UserDto } from '~/dto';
-import { NotificationRepo, UserDeviceRepo } from '~/repositories';
+import { NotificationEntity } from '~/entities';
+import { NotificationRepo, UserDeviceRepo, WebPushSubscriptionRepo } from '~/repositories';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
-import { NotificationFilterDto, RegisterDeviceDto } from '../dto';
+import * as webpush from 'web-push';
+import { NotificationFilterDto, RegisterDeviceDto, WebPushDto } from '../dto';
 
 const SYSTEM = '00000000-0000-0000-0000-000000000000';
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
@@ -34,6 +36,7 @@ export class NotificationService {
   constructor(
     private readonly repo: NotificationRepo,
     private readonly devices: UserDeviceRepo,
+    private readonly webSubs: WebPushSubscriptionRepo,
     private readonly i18n: I18nCustomService,
   ) {}
 
@@ -54,6 +57,65 @@ export class NotificationService {
       { isDeleted: true, deletedAt: new Date(), deletedBy: user.id },
     );
     return { message: this.i18n.commonTranslate('update_success') };
+  }
+
+  /** Chưa đặt VAPID_* thì không bật thông báo trình duyệt. */
+  webPushKey() {
+    return (process.env.VAPID_PRIVATE_KEY && process.env.VAPID_PUBLIC_KEY) || null;
+  }
+
+  async subscribeWeb(user: UserDto, dto: WebPushDto) {
+    const s = await this.webSubs.findOne({ where: { endpoint: dto.endpoint, isDeleted: false } });
+    if (s) await this.webSubs.update(s.id!, { ...dto, userId: user.id, updatedBy: user.id });
+    else await this.webSubs.insert({ ...dto, userId: user.id, createdBy: user.id } as any);
+    return { message: this.i18n.commonTranslate('update_success') };
+  }
+
+  async unsubscribeWeb(user: UserDto, endpoint: string) {
+    await this.webSubs.delete({ endpoint, userId: user.id });
+    return { message: this.i18n.commonTranslate('update_success') };
+  }
+
+  /** Đẩy ra trình duyệt một lần, không thử lại: chuông trong trang vẫn còn thông báo. */
+  private async pushWeb(rows: NotificationEntity[]) {
+    const sent = new Set<string>();
+    const publicKey = this.webPushKey();
+    if (!publicKey) return sent;
+    const subs = await this.webSubs.find({
+      where: { userId: In([...new Set(rows.map(r => r.userId))]), isDeleted: false },
+    });
+    const vapidDetails = {
+      subject: process.env.VAPID_SUBJECT || process.env.PUBLIC_BASE_URL || 'https://localhost',
+      publicKey,
+      privateKey: process.env.VAPID_PRIVATE_KEY!,
+    };
+    await Promise.all(
+      rows.flatMap(r =>
+        subs
+          .filter(s => s.userId === r.userId)
+          .map(async s => {
+            try {
+              await webpush.sendNotification(
+                { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+                JSON.stringify({
+                  id: r.id,
+                  title: r.title,
+                  body: r.body ?? '',
+                  refType: r.refType,
+                  refId: r.refId,
+                }),
+                { vapidDetails, TTL: 86_400, timeout: 10_000 },
+              );
+              sent.add(r.id!);
+            } catch (e: any) {
+              // 404, 410: người dùng đã tắt hoặc gỡ trình duyệt.
+              if ([404, 410].includes(e?.statusCode)) await this.webSubs.delete({ id: s.id });
+              else this.logger.warn(`Đẩy ra trình duyệt lỗi: ${e?.statusCode ?? e?.message}`);
+            }
+          }),
+      ),
+    );
+    return sent;
   }
 
   // ---------- Gửi ----------
@@ -143,10 +205,15 @@ export class NotificationService {
       const devices = await this.devices.find({
         where: { userId: In([...new Set(rows.map(r => r.userId))]), isDeleted: false },
       });
+      // Lần thử lại chỉ dành cho điện thoại, trình duyệt đã nhận ở lần đầu.
+      const web = await this.pushWeb(rows.filter(r => !r.pushAttempts));
       const messages: { noticeId: string; token: string; payload: object }[] = [];
       for (const r of rows) {
         const mine = devices.filter(d => d.userId === r.userId);
-        if (!mine.length) await this.repo.update(r.id!, { pushStatus: 'no_device' });
+        if (!mine.length)
+          await this.repo.update(r.id!, {
+            pushStatus: web.has(r.id!) ? 'sent' : 'no_device',
+          });
         for (const d of mine)
           messages.push({
             noticeId: r.id!,

@@ -3,6 +3,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { In } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { DefTransaction } from '~/common/core/decorator';
+import { getRoleCodes } from '~/common/helpers/role.helper';
+import { applyScope, customerInScope, inScope } from '~/common/helpers/scope.helper';
 import { PaginationDto, UserDto } from '~/dto';
 import { InvoiceRepo, PaymentAllocationRepo, PaymentRepo, SalesOrderRepo } from '~/repositories';
 import { ActionLogService } from '../../action-log/action-log.service';
@@ -10,7 +12,7 @@ import { LoyaltyService } from '../../engagement/services/loyalty.service';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
 import { NumberSeriesService } from '../../number-series/number-series.service';
 import { AllocatePaymentDto, CreatePaymentDto, PaymentFilterDto } from '../dto';
-import { allocate, invoiceStatus, outstandingOf, r2 } from '../finance.rules';
+import { allocate, COUNTED_INVOICE, invoiceStatus, outstandingOf, r2 } from '../finance.rules';
 import { FinanceBase, SYSTEM_ID, vnDate } from './finance-base';
 
 /** Phiếu thu và gắn tiền vào hóa đơn (QT-39). Tiền chưa rõ để ở trả trước của khách. */
@@ -75,7 +77,7 @@ export class PaymentService extends FinanceBase {
     const [r] = await this.invoices.query(
       `SELECT COALESCE(SUM(CASE WHEN kind = 'invoice' THEN total - "paidAmount" - "creditedAmount" ELSE 0 END),0) AS open,
               COALESCE(SUM(CASE WHEN kind = 'invoice' THEN subtotal ELSE -subtotal END),0) AS net
-         FROM invoices WHERE "salesOrderId" = $1 AND status <> 'cancelled' AND "isDeleted" = false`,
+         FROM invoices i WHERE "salesOrderId" = $1 AND ${COUNTED_INVOICE} AND "isDeleted" = false`,
       [orderId],
     );
     if (Number(r.open) > 0.004) return;
@@ -102,6 +104,40 @@ export class PaymentService extends FinanceBase {
       await this.applyAllocation(userId, paymentId, a.invoiceId, a.amount);
     await this.repo.update(paymentId, { unallocatedAmount: plan.unallocated });
     return plan;
+  }
+
+  /** Kế toán ghi mọi phiếu thu; người bán chỉ ghi được tiền cọc cho đơn mình phụ trách. */
+  async assertCanRecord(user: UserDto, dto: CreatePaymentDto) {
+    if (await this.isAccountant(user)) return;
+    const o = dto.salesOrderId
+      ? await this.orders.findOne({ where: { id: dto.salesOrderId, isDeleted: false } })
+      : null;
+    if (
+      !o ||
+      o.customerId !== dto.customerId ||
+      !(await inScope(this.repo.manager, user, o.ownerEmployeeId))
+    )
+      this.err('payment_accountant_only');
+  }
+  async assertAccountant(user: UserDto) {
+    if (!(await this.isAccountant(user))) this.err('payment_accountant_only');
+  }
+  private async isAccountant(user: UserDto) {
+    if (user.isAdmin) return true;
+    const roles = await getRoleCodes(this.repo.manager, user.id);
+    return ['KE_TOAN_CONG_NO', 'GIAM_DOC'].some(r => roles.has(r));
+  }
+  async assertScope(user: UserDto, customerId: string) {
+    if (!(await customerInScope(this.repo.manager, user, customerId)))
+      throw new NotFoundException(this.i18n.commonTranslate('customer_not_found'));
+  }
+
+  /** Hóa đơn bị thay thế: tiền đã gắn chuyển sang hóa đơn mới, giữ ngày thu và hoa hồng. */
+  async moveAllocations(fromInvoiceId: string, toInvoiceId: string) {
+    await this.allocations.update(
+      { invoiceId: fromInvoiceId, isDeleted: false },
+      { invoiceId: toInvoiceId },
+    );
   }
 
   @DefTransaction()
@@ -262,22 +298,25 @@ export class PaymentService extends FinanceBase {
     return { message: this.i18n.commonTranslate('update_success') };
   }
 
-  async findOne(id: string) {
+  async findOne(user: UserDto, id: string) {
     const p = await this.repo.findOne({
       where: { id, isDeleted: false },
       relations: { customer: true, allocations: { invoice: true } },
     });
     if (!p) throw new NotFoundException(this.i18n.commonTranslate('payment_not_found'));
+    await this.assertScope(user, p.customerId);
     p.allocations = (p.allocations ?? []).filter(a => !a.isDeleted);
     return { data: p };
   }
 
-  async pagination(body: PaginationDto<PaymentFilterDto>) {
+  async pagination(user: UserDto, body: PaginationDto<PaymentFilterDto>) {
     const { skip = 0, take = 20, where = {} as PaymentFilterDto } = body;
     const qb = this.repo
       .createQueryBuilder('p')
       .leftJoinAndSelect('p.customer', 'c')
       .where('p."isDeleted" = false');
+    if (where.customerId) await this.assertScope(user, where.customerId);
+    else await applyScope(qb, this.repo.manager, user, 'c."ownerEmployeeId"');
     if (where.customerId) qb.andWhere('p."customerId" = :c', { c: where.customerId });
     if (where.kind) qb.andWhere('p.kind = :k', { k: where.kind });
     if (where.hasUnallocated) qb.andWhere(`p."unallocatedAmount" > 0 AND p.status = 'posted'`);

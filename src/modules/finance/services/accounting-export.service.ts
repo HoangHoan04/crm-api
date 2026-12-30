@@ -24,7 +24,7 @@ export class AccountingExportService extends FinanceBase {
     await this.invoices.assertAccountantPublic(user);
     const cols = `c.code AS "customerCode", c.name AS "customerName", c."taxCode"`;
     const invoices: any[] = await this.repo.query(
-      `SELECT i.code, i.kind, i."invoiceNo", i."invoiceSymbol", to_char(i."invoiceDate", 'YYYY-MM-DD') AS date, i.subtotal, i."taxAmount", ${cols}
+      `SELECT i.code, i.kind, i."adjustmentType", i."invoiceNo", i."invoiceSymbol", to_char(i."invoiceDate", 'YYYY-MM-DD') AS date, i.subtotal, i."taxAmount", ${cols}
          FROM invoices i JOIN customers c ON c.id = i."customerId"
         WHERE i."isDeleted" = false AND i.status IN ('issued','partially_paid','paid') AND i."invoiceDate" BETWEEN $1 AND $2`,
       [from, to],

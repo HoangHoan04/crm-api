@@ -17,7 +17,7 @@ export interface JournalLine {
 }
 
 export function invoiceJournal(
-  i: { kind: string; subtotal: number; taxAmount: number },
+  i: { kind: string; subtotal: number; taxAmount: number; adjustmentType?: string | null },
   a = accounts(),
 ): JournalLine[] {
   const s = Number(i.subtotal);
@@ -25,7 +25,14 @@ export function invoiceJournal(
   const rows: JournalLine[] =
     i.kind === 'credit_note'
       ? [
-          { debit: a.returns, credit: a.receivable, amount: s, note: 'Hàng bán bị trả lại' },
+          i.adjustmentType
+            ? {
+                debit: a.revenue,
+                credit: a.receivable,
+                amount: s,
+                note: 'Điều chỉnh giảm doanh thu',
+              }
+            : { debit: a.returns, credit: a.receivable, amount: s, note: 'Hàng bán bị trả lại' },
           { debit: a.vat, credit: a.receivable, amount: t, note: 'Giảm thuế GTGT đầu ra' },
         ]
       : [

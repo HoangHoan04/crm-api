@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { In, IsNull } from 'typeorm';
 import { DefTransaction } from '~/common/core/decorator';
-import { scopeOf } from '~/common/helpers/scope.helper';
+import { inScope, scopeOf } from '~/common/helpers/scope.helper';
 import { BusinessException } from '~/common/systems/exceptions';
 import { PaginationDto, UserDto } from '~/dto';
 import { CustomerEntity, EmployeeEntity } from '~/entities';
@@ -266,12 +266,13 @@ export class RouteService {
     return { message: this.i18n.commonTranslate('visit_checked_out') };
   }
 
-  async visitDetail(id: string) {
+  async visitDetail(user: UserDto, id: string) {
     const v = await this.visits.findOne({
       where: { id, isDeleted: false },
       relations: { customer: true, employee: true },
     });
-    if (!v) throw new NotFoundException(this.i18n.commonTranslate('visit_not_found'));
+    if (!v || !(await inScope(this.visits.manager, user, v.employeeId)))
+      throw new NotFoundException(this.i18n.commonTranslate('visit_not_found'));
     return { data: { ...v, orders: await this.ordersDuring([v]) } };
   }
 

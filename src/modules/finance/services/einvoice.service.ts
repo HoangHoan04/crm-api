@@ -5,6 +5,8 @@ import { InvoiceRepo } from '~/repositories';
 import { ActionLogService } from '../../action-log/action-log.service';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
 import {
+  adjustmentStatement,
+  EInvoiceAdjustment,
   EInvoiceProvider,
   einvoiceProvider,
   EInvoiceRejected,
@@ -52,13 +54,15 @@ export class EInvoiceService extends FinanceBase {
       relations: { lines: { product: true } },
     });
     if (!i) throw new NotFoundException(this.i18n.commonTranslate('invoice_not_found'));
-    if (i.kind !== 'invoice') this.err('einvoice_credit_note');
     return i;
   }
 
   private async request(i: InvoiceEntity): Promise<EInvoiceRequest> {
     const b = await this.invoices.buyerOrFail(i.customerId);
+    const adjustment = await this.adjustment(i);
+    const sign = i.kind === 'credit_note' ? -1 : 1;
     return {
+      ...(adjustment && { adjustment }),
       reference: i.id!,
       code: i.code,
       buyer: {
@@ -77,15 +81,38 @@ export class EInvoiceService extends FinanceBase {
           itemCode: l.product?.code,
           name: l.description || l.product?.name || '',
           unit: l.product?.uomCode,
-          qty: Number(l.qty),
+          qty: sign * Number(l.qty),
           unitPrice: Number(l.unitPrice),
-          netAmount: Number(l.netAmount),
+          netAmount: sign * Number(l.netAmount),
           taxRate: Number(l.taxRate),
-          taxAmount: Number(l.taxAmount),
+          taxAmount: sign * Number(l.taxAmount),
         })),
-      subtotal: Number(i.subtotal),
-      taxAmount: Number(i.taxAmount),
-      total: Number(i.total),
+      subtotal: sign * Number(i.subtotal),
+      taxAmount: sign * Number(i.taxAmount),
+      total: sign * Number(i.total),
+    };
+  }
+
+  /** Phần tham chiếu hóa đơn gốc; hóa đơn gốc phải có số rồi mới điều chỉnh được. */
+  private async adjustment(i: InvoiceEntity): Promise<EInvoiceAdjustment | undefined> {
+    if (i.kind === 'invoice' && !i.adjustmentType) return undefined;
+    const o = i.originalInvoiceId
+      ? await this.repo.findOne({ where: { id: i.originalInvoiceId } })
+      : null;
+    if (!o?.invoiceNo || !o.invoiceDate) this.err('invoice_original_not_issued');
+    this.invoices.assertAdjustable(i, o);
+    const original = {
+      reference: o.id!,
+      invoiceNo: o.invoiceNo,
+      invoiceSymbol: o.invoiceSymbol ?? undefined,
+      invoiceDate: o.invoiceDate,
+    };
+    const type = (i.adjustmentType ?? 'decrease') as EInvoiceAdjustment['type'];
+    return {
+      type,
+      reason: i.adjustmentReason || 'Khách trả lại hàng',
+      statement: adjustmentStatement(type, original),
+      original,
     };
   }
 
@@ -165,7 +192,8 @@ export class EInvoiceService extends FinanceBase {
     return this.fetchFile(() => p.preview!(req));
   }
 
-  async file(id: string) {
+  async file(user: UserDto, id: string) {
+    await this.invoices.assertInvoiceScope(user, id);
     const p = this.provider();
     const i = await this.load(id);
     if (!i.einvoiceResult) this.err('invoice_bad_status');

@@ -70,8 +70,8 @@ export class AdminCommissionController {
   @DefPost('policies') savePolicy(@Body() dto: SavePolicyDto, @CurrentUser() user: UserDto) {
     return this.service.savePolicy(user, dto);
   }
-  @DefGet('splits/:orderId') splits(@Param('orderId') id: string) {
-    return this.service.getSplits(id);
+  @DefGet('splits/:orderId') splits(@Param('orderId') id: string, @CurrentUser() user: UserDto) {
+    return this.service.getSplits(user, id);
   }
   @DefPut('splits/:orderId', { summary: 'Chia hoa hồng trên đơn (QT-53)' }) saveSplits(
     @Param('orderId') id: string,

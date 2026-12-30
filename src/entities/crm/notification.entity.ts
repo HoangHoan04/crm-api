@@ -18,6 +18,17 @@ export class UserDeviceEntity extends PrimaryBaseEntity {
   @ApiProperty() @Column({ type: 'timestamptz' }) lastSeenAt: Date;
 }
 
+/** Bảng `web_push_subscriptions` — Trình duyệt đã cho phép nhận thông báo (K-03). */
+@Entity('web_push_subscriptions')
+@Index('ux_web_push_endpoint', ['endpoint'], { unique: true, where: '"isDeleted" = false' })
+@Index('ix_web_push_user', ['userId'])
+export class WebPushSubscriptionEntity extends PrimaryBaseEntity {
+  @ApiProperty() @Column({ type: 'uuid' }) userId: string;
+  @ApiProperty() @Column({ type: 'varchar', length: 1000 }) endpoint: string;
+  @ApiProperty() @Column({ type: 'varchar', length: 200 }) p256dh: string;
+  @ApiProperty() @Column({ type: 'varchar', length: 100 }) auth: string;
+}
+
 /** Bảng `notifications` — Hộp thông báo của người dùng, kiêm hàng đợi đẩy ra điện thoại. */
 @Entity('notifications')
 @Index('ix_notifications_user', ['userId', 'createdDate'])

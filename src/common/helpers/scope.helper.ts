@@ -73,3 +73,15 @@ export async function inScope(
   const s = await scopeOf(manager, user);
   return s.all || (!!ownerEmployeeId && s.employeeIds.includes(ownerEmployeeId));
 }
+
+/** Khách có thuộc phạm vi của người dùng không (hóa đơn, công nợ, hạn mức… đi theo khách). */
+export async function customerInScope(manager: EntityManager, user: UserDto, customerId: string) {
+  const s = await scopeOf(manager, user);
+  if (s.all) return true;
+  const [r] = await manager.query(
+    `SELECT 1 FROM customers c WHERE c.id = $1 AND (c."ownerEmployeeId" = ANY($2::uuid[])
+        OR EXISTS (SELECT 1 FROM sales_orders o WHERE o."customerId" = c.id AND o."isDeleted" = false AND o."ownerEmployeeId" = ANY($2::uuid[])))`,
+    [customerId, s.employeeIds],
+  );
+  return !!r;
+}

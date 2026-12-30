@@ -178,8 +178,9 @@ export class AdminCustomerCreditController {
   constructor(private readonly service: CustomerCreditService) {}
   @DefGet(':customerId', { summary: 'Hạn mức, dư nợ dự kiến, lịch sử' }) summary(
     @Param('customerId') customerId: string,
+    @CurrentUser() user: UserDto,
   ) {
-    return this.service.summary(customerId);
+    return this.service.summary(customerId, user);
   }
   @DefPut(':customerId', { summary: 'Đặt hạn mức nợ (QT-19)' })
   set(

@@ -12,6 +12,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -46,6 +47,37 @@ export class IssueInvoiceDto {
   @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(50) invoiceNo: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20) invoiceSymbol?: string;
   @ApiProperty() @IsDateString() invoiceDate: string;
+}
+export class QrAccountDto {
+  @ApiProperty({ description: 'Mã BIN ngân hàng do NAPAS cấp' })
+  @Matches(/^\d{6}$/)
+  bankBin: string;
+  @ApiProperty() @Matches(/^[A-Za-z0-9]{4,19}$/) accountNo: string;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(100) accountName: string;
+  @ApiProperty() @IsBoolean() autoConfirm: boolean;
+}
+export class AdjustmentLineDto {
+  @ApiProperty() @IsUUID() productId: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() salesOrderLineId?: string;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(255) description: string;
+  @ApiProperty() @IsNumber() @Min(0.0001) qty: number;
+  @ApiProperty({ description: 'Điều chỉnh: phần chênh lệch, luôn nhập số dương' })
+  @IsNumber()
+  @Min(0)
+  unitPrice: number;
+  @ApiProperty() @IsNumber() @Min(0) @Max(100) taxRate: number;
+}
+export class AdjustInvoiceDto {
+  @ApiProperty({ enum: ['increase', 'decrease', 'info', 'replace'] })
+  @IsIn(['increase', 'decrease', 'info', 'replace'])
+  type: 'increase' | 'decrease' | 'info' | 'replace';
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(255) reason: string;
+  @ApiPropertyOptional({ type: [AdjustmentLineDto], description: 'Bỏ trống khi type = info' })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AdjustmentLineDto)
+  lines?: AdjustmentLineDto[];
 }
 export class InvoiceFilterDto {
   @ApiPropertyOptional() customerId?: string;

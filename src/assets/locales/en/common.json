@@ -367,7 +367,6 @@
   "einvoice_number_mismatch": "The provider issued this invoice under a different number",
   "einvoice_cannot_cancel": "The invoice was sent to the provider and cannot be cancelled. Publish again to look up the result.",
   "einvoice_not_configured": "The e-invoice provider is not configured on the server: {keys}",
-  "einvoice_credit_note": "Create the adjustment invoice on the provider site, then record its number here",
   "einvoice_failed": "The provider rejected the invoice: {reason}",
   "einvoice_unknown": "It is not known whether the invoice was issued ({reason}). Publish again in a few minutes; the system looks it up before sending.",
   "bank_tx_not_found": "Bank transaction not found",
@@ -376,5 +375,14 @@
   "bank_file_invalid": "Cannot read the statement: {reason}",
   "bank_imported": "Imported {created} transactions, skipped {skipped} existing ones",
   "product_managed_by_wms": "This product is managed in Warehouse. Create it, change its code, name or unit, or stop using it there.",
-  "delivery_by_wms": "This order was sent to Warehouse, which reports the delivered quantity. Only service lines can be entered by hand."
+  "delivery_by_wms": "This order was sent to Warehouse, which reports the delivered quantity. Only service lines can be entered by hand.",
+  "payment_accountant_only": "Chỉ kế toán công nợ hoặc giám đốc làm được việc này. Người bán chỉ ghi được tiền cọc cho đơn mình phụ trách.",
+  "invoice_original_not_issued": "Hóa đơn gốc chưa có số hoặc đã hủy, chưa điều chỉnh hay thay thế được",
+  "invoice_adjust_original_only": "Hóa đơn điều chỉnh không sửa tiếp được. Mở hóa đơn gốc rồi lập điều chỉnh mới.",
+  "invoice_adjust_pending": "Hóa đơn này đang có một đề nghị điều chỉnh hoặc trả hàng chưa có số, xử lý xong rồi mới lập tiếp",
+  "invoice_adjusted_no_replace": "Hóa đơn đã từng điều chỉnh nên lần sau chỉ được điều chỉnh, không thay thế",
+  "invoice_replaced_no_adjust": "Hóa đơn này là hóa đơn thay thế nên lần sau chỉ được thay thế tiếp",
+  "invoice_adjust_lines_required": "Nhập ít nhất một dòng có số tiền",
+  "invoice_adjust_line_unknown": "Có mặt hàng không nằm trong hóa đơn gốc",
+  "invoice_adjust_exceeds": "Số giảm vượt phần còn lại của hóa đơn gốc"
 }
