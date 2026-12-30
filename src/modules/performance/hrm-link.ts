@@ -34,10 +34,20 @@ export async function sendCommissions(
   } catch {
     throw new Error('không gọi được máy chủ HRM');
   }
-  const body: any = await res.json().catch(() => null);
+  // HRM trả lỗi 400 bằng chữ thuần, các mã khác bằng JSON.
+  const text = (await res.text().catch(() => '')).trim();
+  let body: any = null;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    if (!res.ok && !text.startsWith('<')) body = text;
+  }
   if (res.status === 401 || res.status === 403) throw new Error('khóa HRM_API_KEY không đúng');
   if (!res.ok) {
-    const why = body?.message ?? body?.detail ?? body?.title ?? body?.error;
+    const why =
+      typeof body === 'string'
+        ? body
+        : (body?.message ?? body?.detail ?? body?.title ?? body?.error);
     throw new Error((typeof why === 'string' && why.slice(0, 300)) || `HRM trả lỗi ${res.status}`);
   }
   // HRM có thể bọc kết quả trong "data".
