@@ -173,3 +173,29 @@ export class CallListItemEntity extends PrimaryBaseEntity {
   @JoinColumn({ name: 'assigneeEmployeeId' })
   assignee?: EmployeeEntity;
 }
+
+/** Bảng `call_scores`: điểm chất lượng do AI chấm (K-13). Lời thoại bị xóa cùng hạn với ghi âm. */
+@Entity('call_scores')
+@Index('ux_call_scores_call', ['callId'], { unique: true })
+export class CallScoreEntity extends PrimaryBaseEntity {
+  @ApiProperty() @Column({ type: 'uuid' }) callId: string;
+  @ApiProperty({ description: 'done | error' })
+  @Column({ type: 'varchar', length: 10 })
+  status: string;
+  @ApiProperty({ description: 'recording | pasted' })
+  @Column({ type: 'varchar', length: 10 })
+  source: string;
+  @ApiPropertyOptional() @Column({ type: 'int', nullable: true }) score?: number | null;
+  @ApiPropertyOptional() @Column({ type: 'jsonb', nullable: true }) criteria?:
+    { name: string; weight: number; score: number | null; comment: string }[] | null;
+  @ApiPropertyOptional() @Column({ type: 'text', nullable: true }) summary?: string | null;
+  @ApiPropertyOptional() @Column({ type: 'jsonb', nullable: true }) advice?: string[] | null;
+  @ApiPropertyOptional()
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  sentiment?: string | null;
+  @ApiPropertyOptional() @Column({ type: 'text', nullable: true }) transcript?: string | null;
+  @ApiPropertyOptional() @Column({ type: 'varchar', length: 500, nullable: true }) error?:
+    string | null;
+  @ApiProperty() @Column({ type: 'int', default: 1 }) attempts: number;
+  @ManyToOne(() => CallEntity) @JoinColumn({ name: 'callId' }) call?: CallEntity;
+}

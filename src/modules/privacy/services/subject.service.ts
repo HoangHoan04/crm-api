@@ -162,6 +162,11 @@ export class SubjectService {
       [s.type, s.id, ANONYMIZED],
     );
     await q.query(
+      `UPDATE call_scores x SET transcript = NULL, summary = NULL, criteria = NULL, advice = NULL FROM calls c
+        WHERE c.id = x."callId" AND c."subjectType" = $1 AND c."subjectId" = $2`,
+      [s.type, s.id],
+    );
+    await q.query(
       `UPDATE call_list_items SET "displayName" = $3, phone = '***', status = 'blocked', "blockReason" = 'revoked'
         WHERE "subjectType" = $1 AND "subjectId" = $2`,
       [s.type, s.id, ANONYMIZED],

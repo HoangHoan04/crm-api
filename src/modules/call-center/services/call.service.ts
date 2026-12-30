@@ -4,7 +4,7 @@ import axios from 'axios';
 import { DefTransaction } from '~/common/core/decorator';
 import { normalizePhone, vnDate } from '~/common/helpers';
 import { getRoleCodes } from '~/common/helpers/role.helper';
-import { applyScope } from '~/common/helpers/scope.helper';
+import { applyScope, inScope } from '~/common/helpers/scope.helper';
 import { SYSTEM_USER } from '~/common/helpers/system-user';
 import { BusinessException } from '~/common/systems/exceptions';
 import { PaginationDto, UserDto } from '~/dto';
@@ -560,6 +560,8 @@ export class CallService {
       .addSelect('c.recordingUrl')
       .where('c.id = :id AND c."isDeleted" = false', { id })
       .getOne();
+    if (c && !(await inScope(this.repo.manager, user, c.agentEmployeeId)))
+      throw new ForbiddenException(this.i18n.commonTranslate('recording_forbidden'));
     if (!c?.recordingUrl || (c.recordingExpiresAt && c.recordingExpiresAt < new Date()))
       throw new NotFoundException(this.i18n.commonTranslate('recording_not_available'));
     await this.recordingLogs.insert({
@@ -583,6 +585,12 @@ export class CallService {
   /** QT-87: hết hạn lưu thì bỏ liên kết tới bản ghi âm; tệp gốc xóa theo chính sách của nhà cung cấp. */
   @Cron('30 2 * * *', { timeZone: 'Asia/Ho_Chi_Minh' })
   async purgeRecordings() {
+    const { recordingRetentionDays } = await this.setting();
+    await this.repo.query(
+      `UPDATE call_scores s SET transcript = NULL FROM calls c
+        WHERE c.id = s."callId" AND s.transcript IS NOT NULL AND c."startedAt" < now() - $1 * interval '1 day'`,
+      [recordingRetentionDays],
+    );
     const r = await this.repo
       .createQueryBuilder()
       .update()

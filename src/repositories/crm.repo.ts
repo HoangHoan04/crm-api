@@ -105,6 +105,7 @@ import {
   CallAgentEntity,
   CallEntity,
   CallRecordingLogEntity,
+  CallScoreEntity,
   CallListEntity,
   CallListItemEntity,
   AutomationScenarioEntity,
@@ -490,3 +491,6 @@ export class RecurringOrderRunRepo extends PrimaryRepo<RecurringOrderRunEntity> 
 
 @CustomRepository(PurchaseForecastEntity)
 export class PurchaseForecastRepo extends PrimaryRepo<PurchaseForecastEntity> {}
+
+@CustomRepository(CallScoreEntity)
+export class CallScoreRepo extends PrimaryRepo<CallScoreEntity> {}

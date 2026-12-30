@@ -52,6 +52,8 @@ import { WARRANTY_CONTROLLERS } from '../warranty/controllers/admin-warranty.con
 import { WmsSyncModule } from '../wms-sync';
 import { AdminWmsController } from '../wms-sync/wms.controllers';
 import { RoleModule } from '../role';
+import { AssistantModule } from '../assistant';
+import { ASSISTANT_CONTROLLERS } from '../assistant/assistant.controllers';
 import { RecurringModule } from '../recurring';
 import {
   AdminForecastController,
@@ -121,6 +123,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     ...ENGAGEMENT_CONTROLLERS,
     ...REPORT_CONTROLLERS,
     ...CORE_EXT_CONTROLLERS,
+    ...ASSISTANT_CONTROLLERS,
   ],
   imports: [
     PermissionModule,
@@ -155,6 +158,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     ReportModule,
     WmsSyncModule,
     CoreExtModule,
+    AssistantModule,
   ],
   exports: [],
 })
