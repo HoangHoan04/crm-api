@@ -86,6 +86,11 @@ import {
   PromotionCodeEntity,
   PromotionEntity,
   PromotionUseEntity,
+  KbArticleEntity,
+  NpsSurveyEntity,
+  NpsInviteEntity,
+  MembershipTierEntity,
+  CustomerTierLogEntity,
   InboxChannelEntity,
   InboxConversationEntity,
   InboxMessageEntity,
@@ -450,3 +455,18 @@ export class QuotationLinkRepo extends PrimaryRepo<QuotationLinkEntity> {}
 
 @CustomRepository(QuotationCommentEntity)
 export class QuotationCommentRepo extends PrimaryRepo<QuotationCommentEntity> {}
+
+@CustomRepository(KbArticleEntity)
+export class KbArticleRepo extends PrimaryRepo<KbArticleEntity> {}
+
+@CustomRepository(NpsSurveyEntity)
+export class NpsSurveyRepo extends PrimaryRepo<NpsSurveyEntity> {}
+
+@CustomRepository(NpsInviteEntity)
+export class NpsInviteRepo extends PrimaryRepo<NpsInviteEntity> {}
+
+@CustomRepository(MembershipTierEntity)
+export class MembershipTierRepo extends PrimaryRepo<MembershipTierEntity> {}
+
+@CustomRepository(CustomerTierLogEntity)
+export class CustomerTierLogRepo extends PrimaryRepo<CustomerTierLogEntity> {}

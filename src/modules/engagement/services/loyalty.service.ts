@@ -7,6 +7,7 @@ import { PaginationDto, UserDto } from '~/dto';
 import { LoyaltyLedgerRepo, LoyaltyProgramRepo } from '~/repositories';
 import { I18nCustomService } from '../../i18n-custom-module/i18n.service';
 import { AdjustPointsDto, SaveProgramDto } from '../dto';
+import { TierService } from './tier.service';
 import { capRedeem, consumeFifo, planRefund, pointsFor } from '../engagement.rules';
 
 const vnDate = (d = new Date()) =>
@@ -28,6 +29,7 @@ export class LoyaltyService {
     private readonly programs: LoyaltyProgramRepo,
     private readonly ledger: LoyaltyLedgerRepo,
     private readonly i18n: I18nCustomService,
+    private readonly tiers: TierService,
   ) {}
 
   private err(key: string): never {
@@ -85,7 +87,8 @@ export class LoyaltyService {
       where: { refType, refId, entryType: 'earn', reversedAt: IsNull(), isDeleted: false },
     });
     if (exists) return 0;
-    const points = pointsFor(preTaxAmount, Number(p.amountPerPoint));
+    const multiplier = await this.tiers.multiplier(customerId);
+    const points = pointsFor(preTaxAmount * multiplier, Number(p.amountPerPoint));
     if (points <= 0) return 0;
     await this.ledger.insert({
       customerId,
@@ -93,6 +96,7 @@ export class LoyaltyService {
       entryType: 'earn',
       points,
       remainingPoints: points,
+      multiplier,
       expiresAt: addMonths(vnDate(), p.expiryMonths),
       refType,
       refId,
@@ -110,10 +114,20 @@ export class LoyaltyService {
     refType: string,
     refId: string,
     note?: string,
+    origin?: { refType: string; refId: string },
   ) {
     const p = await this.activeProgram();
     if (!p) return 0;
-    const want = pointsFor(preTaxAmount, Number(p.amountPerPoint));
+    // Trừ đúng hệ số đã nhân lúc tích, dù khách đã đổi hạng.
+    const earned = origin
+      ? await this.ledger.findOne({
+          where: { ...origin, entryType: 'earn', reversedAt: IsNull(), isDeleted: false },
+        })
+      : null;
+    const want = pointsFor(
+      preTaxAmount * Number(earned?.multiplier ?? 1),
+      Number(p.amountPerPoint),
+    );
     if (want <= 0) return 0;
     const lots = await this.openLots(customerId, true);
     const available = lots.reduce((s, l) => s + l.remaining, 0);

@@ -2,9 +2,12 @@ import { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ChildModule } from '~/common/core/decorator';
 import {
   ActivityRepo,
+  AppSettingRepo,
   CustomerRfmRepo,
+  CustomerTierLogRepo,
   LoyaltyLedgerRepo,
   LoyaltyProgramRepo,
+  MembershipTierRepo,
   OpportunityRepo,
   RfmRunRepo,
   RouteRepo,
@@ -21,8 +24,16 @@ import { FileService } from './services/file.service';
 import { LoyaltyService } from './services/loyalty.service';
 import { RfmService } from './services/rfm.service';
 import { RouteService } from './services/route.service';
+import { TierService } from './services/tier.service';
 
-const services = [ActivityService, RouteService, FileService, RfmService, LoyaltyService];
+const services = [
+  ActivityService,
+  RouteService,
+  FileService,
+  RfmService,
+  LoyaltyService,
+  TierService,
+];
 
 /** CRM-11, CRM-12: hoạt động, đi tuyến, giữ chân khách (RFM), tích điểm. */
 @ChildModule({
@@ -39,6 +50,9 @@ const services = [ActivityService, RouteService, FileService, RfmService, Loyalt
       CustomerRfmRepo,
       LoyaltyProgramRepo,
       LoyaltyLedgerRepo,
+      MembershipTierRepo,
+      CustomerTierLogRepo,
+      AppSettingRepo,
     ]),
     NumberSeriesModule,
     NotificationModule,

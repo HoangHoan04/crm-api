@@ -43,6 +43,9 @@ export class PromotionEntity extends CatalogBaseEntity {
   @Column({ type: 'jsonb', default: ['direct', 'pos'] })
   channels: string[];
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) customerGroupId?: string | null;
+  @ApiPropertyOptional({ description: 'Chỉ cho khách từ hạng này trở lên (K-09)' })
+  @Column({ type: 'uuid', nullable: true })
+  minTierId?: string | null;
   @ApiProperty({ description: 'Tiền hàng trước thuế tối thiểu' })
   @Column({ ...money, default: 0 })
   minAmount: number;

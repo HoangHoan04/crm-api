@@ -29,6 +29,7 @@ import {
 } from '../dto';
 import { ActivityService } from '../services/activity.service';
 import { FileService } from '../services/file.service';
+import { AdminCustomerTierController, AdminMembershipController } from './admin-tier.controller';
 import { LoyaltyService } from '../services/loyalty.service';
 import { RfmService } from '../services/rfm.service';
 import { RouteService } from '../services/route.service';
@@ -224,4 +225,6 @@ export const ENGAGEMENT_CONTROLLERS = [
   AdminFileController,
   AdminRfmController,
   AdminLoyaltyController,
+  AdminMembershipController,
+  AdminCustomerTierController,
 ];

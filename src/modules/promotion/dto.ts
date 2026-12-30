@@ -42,6 +42,7 @@ export class SavePromotionDto extends CreateCatalogDto {
   @IsIn(PROMOTION_CHANNELS, { each: true })
   channels: string[];
   @ApiPropertyOptional() @IsOptional() @IsUUID() customerGroupId?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() minTierId?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) minAmount?: number;
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()

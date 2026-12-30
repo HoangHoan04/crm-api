@@ -24,3 +24,4 @@ export * from './warranty.entity';
 export * from './wms.entity';
 export * from './promotion.entity';
 export * from './inbox.entity';
+export * from './care.entity';

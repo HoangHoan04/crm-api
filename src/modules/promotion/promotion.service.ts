@@ -57,6 +57,7 @@ export class PromotionService extends BaseCatalogService<PromotionEntity> {
     'weekdays',
     'channels',
     'customerGroupId',
+    'minTierId',
     'minAmount',
     'productIds',
     'discountPercent',
@@ -250,14 +251,28 @@ export class PromotionService extends BaseCatalogService<PromotionEntity> {
       ))
         usedBy.set(r.promotionId, r.n);
 
+    // Doanh số tối thiểu của các hạng, dùng so hạng cao thấp.
+    const tierMin = new Map<string, number>();
+    if (running.some(p => p.minTierId))
+      for (const t of await this.repo.query(
+        `SELECT id, "minRevenue"::float AS min FROM membership_tiers WHERE "isDeleted" = false`,
+      ))
+        tierMin.set(t.id, t.min);
+
     /** Lý do không áp được, null là áp được. */
     const block = (p: PromotionEntity): string | null => {
       if (!inWindow(p, at)) return 'promo_not_now';
       if (!p.channels.includes(ctx.channel)) return 'promo_wrong_channel';
       if (p.usageLimit && p.usedCount >= p.usageLimit) return 'promo_exhausted';
-      if ((p.customerGroupId || p.perCustomerLimit) && !customer) return 'promo_need_customer';
+      if ((p.customerGroupId || p.perCustomerLimit || p.minTierId) && !customer)
+        return 'promo_need_customer';
       if (p.customerGroupId && p.customerGroupId !== customer?.customerGroupId)
         return 'promo_wrong_customer';
+      if (
+        p.minTierId &&
+        (tierMin.get(customer?.tierId ?? '') ?? -1) < (tierMin.get(p.minTierId) ?? Infinity)
+      )
+        return 'promo_low_tier';
       if (p.perCustomerLimit && (usedBy.get(p.id!) ?? 0) >= p.perCustomerLimit)
         return 'promo_customer_limit';
       return null;

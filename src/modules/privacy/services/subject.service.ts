@@ -171,6 +171,7 @@ export class SubjectService {
       [s.type, s.id, ANONYMIZED],
     );
     if (s.type === 'customer') {
+      await q.query(`UPDATE nps_invites SET comment = NULL WHERE "customerId" = $1`, [s.id]);
       await q.query(
         `UPDATE quotation_links SET "decidedName" = $2, "decidedFrom" = NULL
           WHERE "decidedAt" IS NOT NULL AND "quotationId" IN (SELECT id FROM quotations WHERE "customerId" = $1)`,

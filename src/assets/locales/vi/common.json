@@ -420,5 +420,21 @@
   "quote_link_gone": "Đường dẫn sai hoặc đã được thu hồi",
   "quote_superseded": "Đã có phiên bản mới thay cho báo giá này",
   "quote_already_decided": "Báo giá không còn chờ trả lời, vui lòng tải lại trang",
-  "quote_too_many": "Bạn gửi hơi nhiều câu hỏi, vui lòng thử lại sau một giờ"
+  "quote_too_many": "Bạn gửi hơi nhiều câu hỏi, vui lòng thử lại sau một giờ",
+  "kb_not_found": "Không tìm thấy bài viết",
+  "kb_slug_taken": "Địa chỉ này đã có bài khác dùng",
+  "nps_not_found": "Không tìm thấy khảo sát",
+  "nps_not_draft": "Khảo sát đã gửi, không sửa hoặc xóa được",
+  "nps_not_sending": "Khảo sát không đang gửi",
+  "nps_no_audience": "Không có khách nào khớp điều kiện",
+  "nps_started": "Bắt đầu gửi cho {n} khách",
+  "nps_link_gone": "Khảo sát không còn hiệu lực",
+  "nps_already_answered": "Bạn đã trả lời khảo sát này rồi",
+  "tier_code_taken": "Mã hạng đã có",
+  "tier_revenue_taken": "Đã có hạng khác cùng mức doanh số",
+  "tier_in_use": "Còn khách hoặc khuyến mại dùng hạng này",
+  "tier_not_found": "Không tìm thấy hạng",
+  "membership_off": "Chương trình hạng thành viên đang tắt",
+  "tier_reviewed": "Đã xét xong: {up} khách lên hạng, {down} khách xuống hạng",
+  "promo_low_tier": "Chỉ dành cho khách hạng cao hơn"
 }

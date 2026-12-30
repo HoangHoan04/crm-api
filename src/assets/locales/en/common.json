@@ -420,5 +420,21 @@
   "quote_link_gone": "The link is wrong or has been revoked",
   "quote_superseded": "A newer version has replaced this quotation",
   "quote_already_decided": "This quotation is no longer awaiting an answer, please reload",
-  "quote_too_many": "Too many questions, please try again in an hour"
+  "quote_too_many": "Too many questions, please try again in an hour",
+  "kb_not_found": "Article not found",
+  "kb_slug_taken": "Another article already uses this address",
+  "nps_not_found": "Survey not found",
+  "nps_not_draft": "The survey has been sent and cannot be changed",
+  "nps_not_sending": "The survey is not being sent",
+  "nps_no_audience": "No customers match",
+  "nps_started": "Sending to {n} customers",
+  "nps_link_gone": "This survey is no longer available",
+  "nps_already_answered": "You have already answered this survey",
+  "tier_code_taken": "This tier code already exists",
+  "tier_revenue_taken": "Another tier has the same revenue level",
+  "tier_in_use": "Customers or promotions still use this tier",
+  "tier_not_found": "Tier not found",
+  "membership_off": "The membership programme is off",
+  "tier_reviewed": "Done: {up} customers moved up, {down} moved down",
+  "promo_low_tier": "Only for customers in a higher tier"
 }

@@ -708,6 +708,7 @@ export class PosService {
       'pos_return',
       rid,
       `Trả hàng ${code}`,
+      { refType: 'pos_sale', refId: orig.id! },
     );
     await this.wms.posReturned(rid, dto.reason);
     await this.log(user, rid, 'PosSaleEntity', `Trả hàng ${code} theo ${orig.code}: ${dto.reason}`);

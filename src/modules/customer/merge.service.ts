@@ -31,6 +31,7 @@ const PLAIN_REFS: [table: string, column: string][] = [
   ['customers', 'parentCustomerId'],
   ['inbox_conversations', 'customerId'],
   ['invoices', 'customerId'],
+  ['customer_tier_logs', 'customerId'],
   ['leads', 'convertedCustomerId'],
   ['leads', 'matchedCustomerId'],
   ['loyalty_ledger', 'customerId'],
@@ -55,6 +56,7 @@ const KEYED_REFS: [table: string, column: string, keys: string[]][] = [
   ['customer_credits', 'customerId', ['effectiveFrom']],
   ['customer_rfm', 'customerId', ['runId']],
   ['route_stops', 'customerId', ['routeId']],
+  ['nps_invites', 'customerId', ['surveyId']],
   ['distributor_profiles', 'customerId', []],
 ];
 

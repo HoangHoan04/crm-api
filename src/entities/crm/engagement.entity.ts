@@ -226,6 +226,9 @@ export class LoyaltyLedgerEntity extends PrimaryBaseEntity {
   @Column({ type: 'int', default: 0 })
   remainingPoints: number;
   @ApiPropertyOptional() @Column({ type: 'date', nullable: true }) expiresAt?: string;
+  @ApiProperty({ description: 'Hệ số nhân theo hạng lúc tích' })
+  @Column({ type: 'numeric', precision: 4, scale: 2, default: 1 })
+  multiplier: number;
   @ApiPropertyOptional() @Column({ type: 'varchar', length: 30, nullable: true }) refType?: string;
   @ApiPropertyOptional() @Column({ type: 'uuid', nullable: true }) refId?: string;
   @ApiPropertyOptional() @Column({ type: 'varchar', length: 500, nullable: true }) note?: string;

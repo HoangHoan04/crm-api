@@ -265,6 +265,7 @@ export class SalesReturnService extends FinanceBase {
       'sales_return',
       r.id,
       `Trả hàng ${r.code}`,
+      { refType: 'sales_order', refId: r.salesOrderId },
     );
     // Hàng trả đã giảm giá bằng điểm thì hoàn điểm theo tỷ lệ tiền hàng trả lại.
     if (r.salesOrderId) {

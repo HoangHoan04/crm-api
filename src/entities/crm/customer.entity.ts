@@ -60,6 +60,12 @@ export class CustomerEntity extends PrimaryBaseEntity {
   channelRole: string;
 
   @ApiPropertyOptional() @Column({ type: 'varchar', length: 50, nullable: true }) rank?: string;
+  @ApiPropertyOptional({ description: 'Hạng thành viên theo doanh số (K-09)' })
+  @Column({ type: 'uuid', nullable: true })
+  tierId?: string | null;
+  @ApiPropertyOptional({ description: 'Giữ hạng ít nhất đến hết ngày này' })
+  @Column({ type: 'date', nullable: true })
+  tierHoldUntil?: string | null;
   @ApiPropertyOptional() @Column({ type: 'varchar', length: 20, nullable: true }) phone?: string;
 
   @ApiPropertyOptional({ description: 'Số điện thoại đã chuẩn hóa để kiểm tra trùng' })

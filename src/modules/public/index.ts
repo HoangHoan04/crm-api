@@ -6,6 +6,10 @@ import { FinanceModule } from '../finance';
 import { InboxModule } from '../inbox';
 import { PublicInboxController } from '../inbox/public-inbox.controller';
 import { LeadModule } from '../lead';
+import { KnowledgeModule } from '../knowledge';
+import { PublicHelpController } from '../knowledge/kb.controllers';
+import { SurveyModule } from '../survey';
+import { PublicNpsController } from '../survey/nps.controllers';
 import { SalesModule } from '../sales';
 import { PublicQuoteController } from '../sales/controllers/public-quote.controller';
 import { PrivacyModule } from '../privacy';
@@ -20,6 +24,8 @@ import { PublicController } from './public.controller';
     WmsPublicController,
     PublicInboxController,
     PublicQuoteController,
+    PublicHelpController,
+    PublicNpsController,
   ],
   imports: [
     LeadModule,
@@ -30,6 +36,8 @@ import { PublicController } from './public.controller';
     WmsSyncModule,
     InboxModule,
     SalesModule,
+    KnowledgeModule,
+    SurveyModule,
   ],
 })
 export class PublicModule implements NestModule {
