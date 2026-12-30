@@ -20,6 +20,7 @@ const CANNOT_SEE = [
   'QUAN_LY_KENH',
   'BAO_VE_DU_LIEU',
   'NPP_PORTAL',
+  'KH_PORTAL',
 ];
 
 /** Có một vai trò được xem thì xem được; chỉ toàn vai trò bị ẩn thì không. */

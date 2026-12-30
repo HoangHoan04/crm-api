@@ -74,6 +74,17 @@ export class PaymentQrService extends FinanceBase {
 
   async forInvoice(user: UserDto, id: string) {
     await this.invoiceService.assertInvoiceScope(user, id);
+    return this.qrOf(id);
+  }
+
+  /** Khách tự quét mã trên cổng: hóa đơn phải là của chính khách. */
+  async forOwner(customerId: string, id: string) {
+    if (!(await this.invoices.count({ where: { id, customerId, isDeleted: false } })))
+      throw new NotFoundException(this.i18n.commonTranslate('invoice_not_found'));
+    return this.qrOf(id);
+  }
+
+  private async qrOf(id: string) {
     const i = (await this.invoices.findOne({ where: { id } }))!;
     const left = outstandingOf(i);
     if (i.status === 'requested' || left <= 0) return { data: null };

@@ -176,6 +176,13 @@ export class SubjectService {
       [s.type, s.id, ANONYMIZED],
     );
     if (s.type === 'customer') {
+      // Tài khoản cổng của khách: khóa và đăng xuất mọi thiết bị.
+      await q.query(`UPDATE users SET "isActive" = false WHERE "customerId" = $1`, [s.id]);
+      await q.query(
+        `UPDATE user_tokens SET "isDeleted" = true, "deletedAt" = now()
+          WHERE "isDeleted" = false AND "userId" IN (SELECT id FROM users WHERE "customerId" = $1)`,
+        [s.id],
+      );
       await q.query(`UPDATE nps_invites SET comment = NULL WHERE "customerId" = $1`, [s.id]);
       await q.query(
         `UPDATE quotation_links SET "decidedName" = $2, "decidedFrom" = NULL

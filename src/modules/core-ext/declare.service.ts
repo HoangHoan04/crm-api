@@ -26,7 +26,7 @@ export class CoreDeclareService implements OnApplicationBootstrap {
     if (this.done || !this.core.enabled) return;
     try {
       const roles = await this.customers.query(
-        `SELECT code, name FROM roles WHERE "isDeleted" = false AND code <> 'NPP_PORTAL' ORDER BY code`,
+        `SELECT code, name FROM roles WHERE "isDeleted" = false AND code NOT IN ('NPP_PORTAL', 'KH_PORTAL') ORDER BY code`,
       );
       await this.core.call('POST', '/module/declare', {
         version: '2.0.0',

@@ -250,9 +250,9 @@ export class CoreAccountService {
       where: { userId: user.id, isDeleted: false, isActive: true },
       relations: { role: true },
     });
-    // Vai trò cổng nhà phân phối không dành cho nhân viên.
+    // Vai trò cổng nhà phân phối, cổng khách hàng không dành cho nhân viên.
     const roles = (await this.em.find(RoleEntity, { where: { isDeleted: false } })).filter(
-      r => r.code !== 'NPP_PORTAL',
+      r => !['NPP_PORTAL', 'KH_PORTAL'].includes(r.code),
     );
     const codeOf = (l: UserRoleEntity) => (l.role ?? (l as any).__role__)?.code as string;
     const c = roleChanges(

@@ -11,6 +11,7 @@ import { DATA_SOURCE } from '~/common/constants/typeorm';
 import {
   canAccessApiPath,
   canPortalUserAccess,
+  isDistributorPortalPath,
   mergeRolePermissions,
 } from '~/common/helpers/permission.helper';
 import { inScope } from '~/common/helpers/scope.helper';
@@ -31,7 +32,11 @@ export class PermissionGuard implements CanActivate {
 
     const requestPath = request.originalUrl || request.url;
     if (user.customerId) {
-      if (canPortalUserAccess(requestPath)) return true;
+      if (
+        canPortalUserAccess(requestPath) &&
+        (!isDistributorPortalPath(requestPath) || (await this.isDistributor(user.customerId)))
+      )
+        return true;
       throw new ForbiddenException('Bạn không có quyền truy cập chức năng này');
     }
     const profile = await this.loadUserPermissionProfile(user.id);
@@ -47,6 +52,15 @@ export class PermissionGuard implements CanActivate {
     }
 
     throw new ForbiddenException('Bạn không có quyền truy cập chức năng này');
+  }
+
+  /** Khách thường không được vào phần dành cho nhà phân phối. */
+  private async isDistributor(customerId: string) {
+    const [r] = await this.dataSource.query(
+      `SELECT 1 FROM distributor_profiles WHERE "customerId" = $1 AND "isDeleted" = false`,
+      [customerId],
+    );
+    return !!r;
   }
 
   private async loadUserPermissionProfile(userId: string) {

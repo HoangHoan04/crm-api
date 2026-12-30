@@ -70,18 +70,22 @@ export class PortalService {
     return { data };
   }
 
-  /** Mật khẩu tạm chỉ hiện một lần; người dùng phải đổi ở lần đăng nhập đầu. */
-  @DefTransaction()
   async createAccount(user: UserDto, customerId: string, dto: CreatePortalAccountDto) {
     await this.assertDistributor(customerId);
-    const username = dto.username.trim().toLowerCase();
+    return this.issueAccount(user, customerId, dto.username, PORTAL_ROLE);
+  }
+
+  /** Mật khẩu tạm chỉ hiện một lần; người dùng phải đổi ở lần đăng nhập đầu. */
+  @DefTransaction()
+  async issueAccount(user: UserDto, customerId: string, name: string, roleCode: string) {
+    const username = name.trim().toLowerCase();
     const taken = await this.users
       .createQueryBuilder('u')
       .where('LOWER(u.username) = :u', { u: username })
       .getCount();
     if (taken) this.err('username_existing');
     const role = await this.users.manager.findOne(RoleEntity, {
-      where: { code: PORTAL_ROLE, isDeleted: false },
+      where: { code: roleCode, isDeleted: false },
     });
     if (!role) this.err('portal_role_missing');
     const id = uuidv4();
@@ -112,10 +116,20 @@ export class PortalService {
     };
   }
 
-  private async portalUser(userId: string) {
+  async portalUser(userId: string) {
     const u = await this.users.findOne({ where: { id: userId, isDeleted: false } });
     if (!u?.customerId) throw new NotFoundException(this.i18n.commonTranslate('user_not_found'));
     return u;
+  }
+
+  async resetPassword(user: UserDto, userId: string) {
+    await this.assertDistributor((await this.portalUser(userId)).customerId!);
+    return this.renewPassword(user, userId);
+  }
+
+  async toggleAccount(user: UserDto, userId: string) {
+    await this.assertDistributor((await this.portalUser(userId)).customerId!);
+    return this.flipAccount(user, userId);
   }
 
   private revokeSessions(by: UserDto, userId: string) {
@@ -127,7 +141,7 @@ export class PortalService {
   }
 
   @DefTransaction()
-  async resetPassword(user: UserDto, userId: string) {
+  async renewPassword(user: UserDto, userId: string) {
     const u = await this.portalUser(userId);
     const tempPassword = generateTempPassword();
     u.password = tempPassword;
@@ -142,7 +156,7 @@ export class PortalService {
   }
 
   @DefTransaction()
-  async toggleAccount(user: UserDto, userId: string) {
+  async flipAccount(user: UserDto, userId: string) {
     const u = await this.portalUser(userId);
     await this.users.update(userId, { isActive: !u.isActive, updatedBy: user.id });
     if (u.isActive) await this.revokeSessions(user, userId);

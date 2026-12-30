@@ -53,6 +53,8 @@ import { WmsSyncModule } from '../wms-sync';
 import { AdminWmsController } from '../wms-sync/wms.controllers';
 import { RoleModule } from '../role';
 import { AssistantModule } from '../assistant';
+import { CustomerPortalModule } from '../customer-portal';
+import { CUSTOMER_PORTAL_CONTROLLERS } from '../customer-portal/customer-portal.controllers';
 import { ASSISTANT_CONTROLLERS } from '../assistant/assistant.controllers';
 import { RecurringModule } from '../recurring';
 import {
@@ -124,6 +126,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     ...REPORT_CONTROLLERS,
     ...CORE_EXT_CONTROLLERS,
     ...ASSISTANT_CONTROLLERS,
+    ...CUSTOMER_PORTAL_CONTROLLERS,
   ],
   imports: [
     PermissionModule,
@@ -159,6 +162,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     WmsSyncModule,
     CoreExtModule,
     AssistantModule,
+    CustomerPortalModule,
   ],
   exports: [],
 })

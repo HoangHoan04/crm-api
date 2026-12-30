@@ -347,7 +347,7 @@
   "period_invalid": "The period must look like YYYY-MM",
   "phone_or_email_required": "Enter a phone number or an email address",
   "portal_outlet_not_yours": "This outlet does not belong to your distributorship",
-  "portal_role_missing": "The distributor portal role is missing; run the migrations first",
+  "portal_role_missing": "The portal role is missing; run the migrations first",
   "recording_forbidden": "You are not allowed to listen to recordings",
   "recording_not_available": "There is no recording, or it is past its retention period",
   "repair_fee_required": "The warranty has expired; enter the repair fee the customer agreed to",
@@ -450,5 +450,10 @@
   "recurring_not_active": "The recurring order is not active",
   "recurring_skipped": "Skipped {d}",
   "reorder_done": "{n} forecasts ready, {tasks} call tasks created",
-  "route_plan_needs_location": "At least two outlets need a location. It is saved on the first check-in"
+  "route_plan_needs_location": "At least two outlets need a location. It is saved on the first check-in",
+  "portal_use_distributor": "This customer is a distributor; manage the account on the distributor page",
+  "portal_too_many_requests": "You have sent many requests today, please call your account manager",
+  "portal_not_in_order": "An item is not part of the original order",
+  "portal_no_owner": "Your profile has no account manager yet, please send a support request",
+  "ticket_already_rated": "You have already rated this ticket"
 }

@@ -347,7 +347,7 @@
   "period_invalid": "Kỳ phải có dạng YYYY-MM",
   "phone_or_email_required": "Nhập số điện thoại hoặc email",
   "portal_outlet_not_yours": "Điểm bán không thuộc nhà phân phối của bạn",
-  "portal_role_missing": "Chưa có vai trò cổng nhà phân phối, chạy migration trước",
+  "portal_role_missing": "Chưa có vai trò cho cổng, chạy migration trước",
   "recording_forbidden": "Bạn không có quyền nghe ghi âm",
   "recording_not_available": "Cuộc gọi không có ghi âm hoặc đã hết hạn lưu",
   "repair_fee_required": "Đã hết hạn bảo hành, nhập phí sửa khách đã đồng ý trước khi sửa",
@@ -450,5 +450,10 @@
   "recurring_not_active": "Đơn định kỳ không đang chạy",
   "recurring_skipped": "Đã bỏ qua kỳ {d}",
   "reorder_done": "Đã tính xong {n} dự đoán, tạo {tasks} việc gọi",
-  "route_plan_needs_location": "Cần ít nhất hai điểm bán đã có vị trí. Vị trí được lưu khi nhân viên ghé lần đầu"
+  "route_plan_needs_location": "Cần ít nhất hai điểm bán đã có vị trí. Vị trí được lưu khi nhân viên ghé lần đầu",
+  "portal_use_distributor": "Khách này là nhà phân phối, cấp tài khoản ở trang nhà phân phối",
+  "portal_too_many_requests": "Bạn đã gửi nhiều yêu cầu trong hôm nay, vui lòng gọi cho nhân viên phụ trách",
+  "portal_not_in_order": "Có mặt hàng không nằm trong đơn cũ",
+  "portal_no_owner": "Hồ sơ của bạn chưa có nhân viên phụ trách, vui lòng gửi yêu cầu hỗ trợ",
+  "ticket_already_rated": "Bạn đã đánh giá phiếu này"
 }
