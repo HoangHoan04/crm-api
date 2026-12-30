@@ -156,3 +156,42 @@ export class QuotationLineEntity extends PrimaryBaseEntity {
   quotation?: QuotationEntity;
   @ManyToOne(() => ProductEntity) @JoinColumn({ name: 'productId' }) product?: ProductEntity;
 }
+
+/** Bảng `quotation_links`: đường dẫn riêng để khách mở báo giá, hỏi lại và chấp nhận (K-06). */
+@Entity('quotation_links')
+@Index('ux_quotation_links_token', ['token'], { unique: true })
+@Index('ux_quotation_links_quotation', ['quotationId'], {
+  unique: true,
+  where: '"isDeleted" = false',
+})
+export class QuotationLinkEntity extends PrimaryBaseEntity {
+  @ApiProperty() @Column({ type: 'uuid' }) quotationId: string;
+  @Column({ type: 'varchar', length: 64 }) token: string;
+  @ApiProperty() @Column({ type: 'int', default: 0 }) viewCount: number;
+  @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) firstViewedAt?: Date;
+  @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) lastViewedAt?: Date;
+  @ApiPropertyOptional({ enum: ['accepted', 'rejected'] })
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  decision?: string;
+  @ApiPropertyOptional() @Column({ type: 'timestamptz', nullable: true }) decidedAt?: Date;
+  @ApiPropertyOptional({ description: 'Tên người bấm chấp nhận hoặc từ chối' })
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  decidedName?: string;
+  @ApiPropertyOptional({ description: 'Địa chỉ mạng và trình duyệt lúc bấm, giữ làm bằng chứng' })
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  decidedFrom?: string;
+  @ManyToOne(() => QuotationEntity)
+  @JoinColumn({ name: 'quotationId' })
+  quotation?: QuotationEntity;
+}
+
+/** Bảng `quotation_comments`: trao đổi giữa khách và người bán ngay trên báo giá. */
+@Entity('quotation_comments')
+@Index('ix_quotation_comments_quotation', ['quotationId', 'createdDate'])
+@Check(`"side" IN ('customer','staff')`)
+export class QuotationCommentEntity extends PrimaryBaseEntity {
+  @ApiProperty() @Column({ type: 'uuid' }) quotationId: string;
+  @ApiProperty() @Column({ type: 'varchar', length: 10 }) side: string;
+  @ApiProperty() @Column({ type: 'varchar', length: 255 }) authorName: string;
+  @ApiProperty() @Column({ type: 'text' }) text: string;
+}

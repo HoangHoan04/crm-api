@@ -230,3 +230,19 @@ export class OrderFilterDto {
   @ApiPropertyOptional() dateFrom?: string;
   @ApiPropertyOptional() dateTo?: string;
 }
+
+// ---------- Báo giá trực tuyến ----------
+export class QuoteAskDto {
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(100) name: string;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(2000) text: string;
+}
+export class QuoteReplyDto {
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(2000) text: string;
+}
+export class QuoteDecideDto {
+  @ApiProperty({ enum: ['accepted', 'rejected'] })
+  @IsIn(['accepted', 'rejected'])
+  decision: string;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(100) name: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) text?: string;
+}

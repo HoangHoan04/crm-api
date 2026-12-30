@@ -6,6 +6,8 @@ import { FinanceModule } from '../finance';
 import { InboxModule } from '../inbox';
 import { PublicInboxController } from '../inbox/public-inbox.controller';
 import { LeadModule } from '../lead';
+import { SalesModule } from '../sales';
+import { PublicQuoteController } from '../sales/controllers/public-quote.controller';
 import { PrivacyModule } from '../privacy';
 import { WmsSyncModule } from '../wms-sync';
 import { WmsPublicController } from '../wms-sync/wms.controllers';
@@ -13,7 +15,12 @@ import { PublicController } from './public.controller';
 
 @ChildModule({
   prefix: 'public',
-  controllers: [PublicController, WmsPublicController, PublicInboxController],
+  controllers: [
+    PublicController,
+    WmsPublicController,
+    PublicInboxController,
+    PublicQuoteController,
+  ],
   imports: [
     LeadModule,
     PrivacyModule,
@@ -22,6 +29,7 @@ import { PublicController } from './public.controller';
     FinanceModule,
     WmsSyncModule,
     InboxModule,
+    SalesModule,
   ],
 })
 export class PublicModule implements NestModule {

@@ -415,5 +415,10 @@
   "inbox_sent": "Đã gửi tin",
   "inbox_assign_out_of_scope": "Bạn chỉ giao được cho người trong nhóm mình",
   "inbox_has_lead": "Hội thoại đã gắn với một tiềm năng",
-  "inbox_too_fast": "Bạn gửi quá nhanh, vui lòng chờ một phút"
+  "inbox_too_fast": "Bạn gửi quá nhanh, vui lòng chờ một phút",
+  "quote_link_ready": "Đã có đường dẫn gửi khách",
+  "quote_link_gone": "Đường dẫn sai hoặc đã được thu hồi",
+  "quote_superseded": "Đã có phiên bản mới thay cho báo giá này",
+  "quote_already_decided": "Báo giá không còn chờ trả lời, vui lòng tải lại trang",
+  "quote_too_many": "Bạn gửi hơi nhiều câu hỏi, vui lòng thử lại sau một giờ"
 }

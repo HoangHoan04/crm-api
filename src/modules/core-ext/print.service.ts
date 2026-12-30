@@ -57,7 +57,8 @@ export class PrintService {
         description: l.description,
         uom: l.uomCode,
         qty: Number(l.qty),
-        unitPrice: Number(l.unitPrice),
+        // Dòng báo giá không có cột đơn giá sau giảm như dòng đơn hàng.
+        unitPrice: Number(l.unitPrice ?? Math.round((l.netAmount / l.qty) * 100) / 100),
         taxRate: Number(l.taxRate),
         netAmount: Number(l.netAmount),
       })),

@@ -71,6 +71,8 @@ import {
   ProductEntity,
   QuotationEntity,
   QuotationLineEntity,
+  QuotationLinkEntity,
+  QuotationCommentEntity,
   SalesOrderEntity,
   SalesOrderLineEntity,
   BusinessCalendarEntity,
@@ -442,3 +444,9 @@ export class InboxMessageRepo extends PrimaryRepo<InboxMessageEntity> {}
 
 @CustomRepository(ChannelEventEntity)
 export class ChannelEventRepo extends PrimaryRepo<ChannelEventEntity> {}
+
+@CustomRepository(QuotationLinkEntity)
+export class QuotationLinkRepo extends PrimaryRepo<QuotationLinkEntity> {}
+
+@CustomRepository(QuotationCommentEntity)
+export class QuotationCommentRepo extends PrimaryRepo<QuotationCommentEntity> {}

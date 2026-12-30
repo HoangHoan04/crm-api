@@ -415,5 +415,10 @@
   "inbox_sent": "Message sent",
   "inbox_assign_out_of_scope": "You can only assign to people in your team",
   "inbox_has_lead": "The conversation is already linked to a lead",
-  "inbox_too_fast": "You are sending too fast, please wait a minute"
+  "inbox_too_fast": "You are sending too fast, please wait a minute",
+  "quote_link_ready": "The customer link is ready",
+  "quote_link_gone": "The link is wrong or has been revoked",
+  "quote_superseded": "A newer version has replaced this quotation",
+  "quote_already_decided": "This quotation is no longer awaiting an answer, please reload",
+  "quote_too_many": "Too many questions, please try again in an hour"
 }

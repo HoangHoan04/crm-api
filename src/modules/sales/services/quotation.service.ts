@@ -95,6 +95,10 @@ export class QuotationService {
     return { customerId, ownerEmployeeId: ownerEmployeeId || customer.ownerEmployeeId };
   }
 
+  isPastDue(q: QuotationEntity) {
+    return q.validUntil < today();
+  }
+
   /** Tính lại toàn bộ tiền từ dòng nhập + bảng giá (QT-28) + ma trận duyệt (QT-29). */
   private async build(dto: SaveQuotationDto, customerId: string, quoteDate: string) {
     const productIds = dto.lines.map(l => l.productId);

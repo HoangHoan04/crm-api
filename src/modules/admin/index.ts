@@ -41,6 +41,7 @@ import { LEAD_CONTROLLERS } from '../lead/controllers/admin-lead.controller';
 import { OpportunityModule } from '../opportunity';
 import { AdminOpportunityController } from '../opportunity/controllers/admin-opportunity.controller';
 import { NotificationModule } from '../notification';
+import { AdminCompanyProfileController } from '../app-setting/controllers/admin-company-profile.controller';
 import { AdminNotificationController } from '../notification/controllers/admin-notification.controller';
 import { AutomationModule } from '../automation';
 import { AUTOMATION_CONTROLLERS } from '../automation/controllers/admin-automation.controllers';
@@ -74,6 +75,7 @@ import { AdminRoleController } from '../role/controllers/admin-role.controller';
     CacheController,
     AdminRoleController,
     AdminAppSettingController,
+    AdminCompanyProfileController,
     AdminLeadSourceController,
     AdminReasonCodeController,
     AdminCustomerGroupController,

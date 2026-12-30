@@ -21,6 +21,7 @@ import {
   OrderFromQuotationDto,
   PriceLookupDto,
   QuotationFilterDto,
+  QuoteReplyDto,
   RecordDeliveryDto,
   RejectQuotationDto,
   RequiredCommentDto,
@@ -34,6 +35,7 @@ import {
 } from '../dto';
 import { CustomerCreditService } from '../services/customer-credit.service';
 import { PriceListService } from '../services/price-list.service';
+import { QuoteLinkService } from '../services/quote-link.service';
 import { QuotationService } from '../services/quotation.service';
 import {
   ApprovalRuleService,
@@ -199,7 +201,33 @@ export class AdminQuotationController {
   constructor(
     private readonly service: QuotationService,
     private readonly orders: SalesOrderService,
+    private readonly links: QuoteLinkService,
   ) {}
+  @DefPost(':id/link', { summary: 'Lấy đường dẫn gửi khách (K-06)' }) share(
+    @Param('id') id: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.links.share(user, id);
+  }
+  @DefDelete(':id/link', { summary: 'Thu hồi đường dẫn' }) revokeLink(
+    @Param('id') id: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.links.revoke(user, id);
+  }
+  @DefGet(':id/link', { summary: 'Lượt xem và trao đổi với khách' }) linkActivity(
+    @Param('id') id: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.links.activity(user, id);
+  }
+  @DefPost(':id/comments') comment(
+    @Param('id') id: string,
+    @Body() dto: QuoteReplyDto,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.links.reply(user, id, dto.text);
+  }
   @DefPost('', { summary: 'Tạo báo giá (nháp)' }) create(
     @Body() dto: SaveQuotationDto,
     @CurrentUser() user: UserDto,

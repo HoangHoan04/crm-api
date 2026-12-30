@@ -170,6 +170,18 @@ export class SubjectService {
       `UPDATE automation_enrollments SET "displayName" = $3 WHERE "subjectType" = $1 AND "subjectId" = $2`,
       [s.type, s.id, ANONYMIZED],
     );
+    if (s.type === 'customer') {
+      await q.query(
+        `UPDATE quotation_links SET "decidedName" = $2, "decidedFrom" = NULL
+          WHERE "decidedAt" IS NOT NULL AND "quotationId" IN (SELECT id FROM quotations WHERE "customerId" = $1)`,
+        [s.id, ANONYMIZED],
+      );
+      await q.query(
+        `UPDATE quotation_comments SET "authorName" = $2, text = '[đã xóa]'
+          WHERE side = 'customer' AND "quotationId" IN (SELECT id FROM quotations WHERE "customerId" = $1)`,
+        [s.id, ANONYMIZED],
+      );
+    }
     // Hội thoại Facebook, Zalo, chat website: xóa tên, mã người dùng và toàn bộ nội dung.
     if (s.type !== 'contact') {
       const convs: { id: string }[] = await q.query(
