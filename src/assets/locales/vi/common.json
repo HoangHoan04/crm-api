@@ -455,5 +455,9 @@
   "portal_too_many_requests": "Bạn đã gửi nhiều yêu cầu trong hôm nay, vui lòng gọi cho nhân viên phụ trách",
   "portal_not_in_order": "Có mặt hàng không nằm trong đơn cũ",
   "portal_no_owner": "Hồ sơ của bạn chưa có nhân viên phụ trách, vui lòng gửi yêu cầu hỗ trợ",
-  "ticket_already_rated": "Bạn đã đánh giá phiếu này"
+  "ticket_already_rated": "Bạn đã đánh giá phiếu này",
+  "hrm_not_configured": "Chưa nối bảng lương HRM, hãy đặt HRM_API_URL và HRM_API_KEY",
+  "hrm_send_failed": "Chưa gửi được sang HRM: {reason}",
+  "hrm_sent": "Đã gửi hoa hồng sang HRM",
+  "commission_empty": "Kỳ này không có hoa hồng"
 }

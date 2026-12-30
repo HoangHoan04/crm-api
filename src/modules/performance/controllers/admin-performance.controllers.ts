@@ -64,6 +64,12 @@ export class AdminTargetController {
 @DefController('commissions')
 export class AdminCommissionController {
   constructor(private readonly service: CommissionService) {}
+  @DefPost('send-hrm/:period', { summary: 'Gửi hoa hồng đã duyệt sang bảng lương HRM' }) sendHrm(
+    @Param('period') period: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.service.sendToHrm(user, period);
+  }
   @DefGet('policies') policies() {
     return this.service.listPolicies();
   }

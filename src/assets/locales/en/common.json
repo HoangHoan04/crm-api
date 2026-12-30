@@ -455,5 +455,9 @@
   "portal_too_many_requests": "You have sent many requests today, please call your account manager",
   "portal_not_in_order": "An item is not part of the original order",
   "portal_no_owner": "Your profile has no account manager yet, please send a support request",
-  "ticket_already_rated": "You have already rated this ticket"
+  "ticket_already_rated": "You have already rated this ticket",
+  "hrm_not_configured": "HRM payroll is not connected; set HRM_API_URL and HRM_API_KEY",
+  "hrm_send_failed": "Could not send to HRM: {reason}",
+  "hrm_sent": "Commissions sent to HRM",
+  "commission_empty": "This period has no commissions"
 }
