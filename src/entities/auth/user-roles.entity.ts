@@ -25,6 +25,10 @@ export class UserRoleEntity extends PrimaryBaseEntity {
   @Column({ type: 'text', nullable: true })
   description?: string;
 
+  @ApiProperty({ description: 'Do Core gán; đồng bộ lại thì Core được gỡ' })
+  @Column({ type: 'boolean', default: false })
+  fromCore: boolean;
+
   @ManyToOne(() => UserEntity, user => user.userRoles, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'userId' })
   user: UserEntity;

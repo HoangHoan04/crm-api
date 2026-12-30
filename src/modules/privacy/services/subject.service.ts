@@ -95,6 +95,16 @@ export class SubjectService {
     return this.leads.findOne({ where: { id } });
   }
 
+  /** Ẩn danh và xóa nội dung tin đã gửi cho người đó. */
+  async erase(user: UserDto, s: SubjectInfo): Promise<string[]> {
+    const done = await this.anonymize(user, s);
+    await this.leads.manager.query(
+      `UPDATE message_logs SET address = NULL, body = '[đã xóa]' WHERE "subjectType" = $1 AND "subjectId" = $2`,
+      [s.type, s.id],
+    );
+    return done;
+  }
+
   /**
    * Ẩn danh dữ liệu cá nhân. Không xóa dòng vì còn chứng từ bán hàng liên quan;
    * chỉ thay tên, bỏ số điện thoại, email, địa chỉ. Khách doanh nghiệp không phải dữ liệu cá nhân:

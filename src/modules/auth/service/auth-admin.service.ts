@@ -211,6 +211,7 @@ export class AuthAdminService {
     user: UserEntity,
     employee: any,
     permissionProfile: ReturnType<typeof mergeRolePermissions>,
+    viaCore = false,
   ) {
     return {
       id: user.id,
@@ -220,7 +221,9 @@ export class AuthAdminService {
       /** Có giá trị là tài khoản cổng nhà phân phối */
       customerId: user.customerId ?? null,
       employeeCode: employee?.code ?? null,
-      mustChangePassword: !!user.mustChangePassword,
+      /** Vào qua Core thì không dùng mật khẩu CRM nên không bắt đổi. */
+      mustChangePassword: !!user.mustChangePassword && !viaCore,
+      viaCore,
       gender: employee?.gender,
       avatar: employee?.avatar?.[0]?.fileUrl || employee?.__avatar__?.[0]?.fileUrl || '',
       fullName: employee?.fullName || user.username,
@@ -230,9 +233,32 @@ export class AuthAdminService {
     };
   }
 
+  /** Mở phiên CRM cho người đã đăng nhập ở Core. Core đã xác thực nên không hỏi lại mật khẩu. */
+  async loginByCore(
+    userId: string,
+    coreSid: string | null,
+    clientInfo: { userAgent: string; ip: string; tokenId: string; clientType?: string },
+  ) {
+    if (!clientInfo.tokenId)
+      throw new BusinessException(this.i18n.authTranslate('not_token_in_header'));
+    const user: any = await this.repo.findOne({
+      where: { id: userId },
+      relations: { employee: true },
+    });
+    if (!user || user.isDeleted || !user.isActive || user.employee?.isDeleted)
+      throw new UnauthorizedException(this.i18n.authTranslate('accountInactive'));
+    return this.loginInfo(transformKeys(user), { ...clientInfo, coreSid });
+  }
+
   private async loginInfo(
     user: UserEntity,
-    clientInfo: { userAgent: string; ip: string; tokenId: string; clientType?: string },
+    clientInfo: {
+      userAgent: string;
+      ip: string;
+      tokenId: string;
+      clientType?: string;
+      coreSid?: string | null;
+    },
   ) {
     const clientType = clientInfo.clientType || BaseEnum.CLIENT_TYPE.WEB_ADMIN.code;
     let checkToken = await this.userTokenRepo.findOne({
@@ -267,6 +293,7 @@ export class AuthAdminService {
     );
 
     checkToken.accessToken = accessToken;
+    checkToken.coreSid = clientInfo.coreSid ?? null;
     checkToken.refreshToken = refreshToken;
     checkToken.createdBy = user.id;
     checkToken.isDeleted = false;
@@ -278,7 +305,7 @@ export class AuthAdminService {
     const permissionProfile = await this.getUserPermissionProfile(user.id);
 
     return {
-      user: this.buildUserResponse(user, employee, permissionProfile),
+      user: this.buildUserResponse(user, employee, permissionProfile, !!clientInfo.coreSid),
       accessToken,
       refreshToken,
     };
@@ -316,7 +343,7 @@ export class AuthAdminService {
     return { message: this.i18n.authTranslate('passwordChanged') };
   }
 
-  async getInfoUser(user: UserDto) {
+  async getInfoUser(user: UserDto, deviceTokenId?: string) {
     const foundUser: any = await this.repo.findOne({
       where: { id: user.id },
       relations: {
@@ -344,8 +371,15 @@ export class AuthAdminService {
 
     const permissionProfile = await this.getUserPermissionProfile(user.id);
 
+    const session = deviceTokenId
+      ? await this.userTokenRepo.findOne({
+          where: { userId: user.id, tokenId: deviceTokenId, isDeleted: false },
+          select: { id: true, coreSid: true },
+        })
+      : null;
+
     return {
-      user: this.buildUserResponse(foundUser, employee, permissionProfile),
+      user: this.buildUserResponse(foundUser, employee, permissionProfile, !!session?.coreSid),
     };
   }
 

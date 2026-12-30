@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 
-const key = () => {
-  const raw = process.env.INTEGRATION_SECRET || process.env.KEY_SECRET;
+const key = (own?: string) => {
+  const raw = own || process.env.INTEGRATION_SECRET || process.env.KEY_SECRET;
   return raw ? createHash('sha256').update(raw).digest() : null;
 };
 
@@ -9,8 +9,8 @@ const key = () => {
 export const secretReady = () => !!key();
 
 /** Mã hóa AES-256-GCM để mã truy cập của đối tác không nằm dạng chữ thường trong CSDL. */
-export function sealJson(value: unknown): string {
-  const k = key();
+export function sealJson(value: unknown, own?: string): string {
+  const k = key(own);
   if (!k) throw new Error('Chưa đặt INTEGRATION_SECRET');
   const iv = randomBytes(12);
   const c = createCipheriv('aes-256-gcm', k, iv);
@@ -19,8 +19,8 @@ export function sealJson(value: unknown): string {
 }
 
 /** Giải mã; sai khóa hoặc dữ liệu bị sửa thì ném lỗi. */
-export function openJson<T>(sealed: string): T {
-  const k = key();
+export function openJson<T>(sealed: string, own?: string): T {
+  const k = key(own);
   if (!k) throw new Error('Chưa đặt INTEGRATION_SECRET');
   const b = Buffer.from(sealed, 'base64');
   const d = createDecipheriv('aes-256-gcm', k, b.subarray(0, 12));
