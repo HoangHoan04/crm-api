@@ -16,7 +16,7 @@ const DETAIL: Record<string, string> = {
   quotation: '/sales/quotations/detail/',
   sales_order: '/sales/orders/detail/',
   ticket: '/support/tickets/detail/',
-  inbox: '/engagement/inbox?id=',
+  inbox: '/support/inbox?id=',
   customer: '/customers/list/detail/',
 };
 const LIST: Record<string, string> = {
