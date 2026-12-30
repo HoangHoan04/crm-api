@@ -59,6 +59,8 @@ yarn seed:admin               # tạo tài khoản quản trị từ ADMIN_USERN
 yarn start:dev
 ```
 
+> Tên cơ sở dữ liệu trên máy dev thống nhất cho cả bộ ERP: `hrm_dev`, `crm_dev`, `wms_dev`, `core_dev`. Máy đang có `crm-dev` thì tắt API rồi đổi tên để giữ dữ liệu: `ALTER DATABASE "crm-dev" RENAME TO crm_dev;` (chạy khi đang kết nối vào database `postgres`), sau đó sửa `DB_PRIMARY_DATABASE=crm_dev` trong `.env`.
+
 - API: `http://localhost:4041`. Swagger: `http://localhost:4041/swagger`, đăng nhập bằng `SWAGGER_USER` / `SWAGGER_PASSWORD`.
 - API nghiệp vụ nằm dưới `/api/admin/...`, cần header `Authorization: Bearer <token>` và `tokenid`.
 - Chọn ngôn ngữ thông báo bằng header `x-lang: vi` hoặc `x-lang: en`.
